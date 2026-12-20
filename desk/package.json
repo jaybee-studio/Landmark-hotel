@@ -1,0 +1,1 @@
+{"name":"nomadia-desk","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs","test":"node test.mjs"},"dependencies":{"@electric-sql/pglite":"0.6.3"}}
