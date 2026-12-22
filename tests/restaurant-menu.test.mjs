@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
+const src=n=>fs.readFileSync(new URL('../'+n,import.meta.url),'utf8');
+const guestScript=src('restaurant-menu.html').split('<script>')[1].split('</script>')[0];
+function setup(query){
+ const els=new Map(),draw=[];
+ const get=id=>{if(!els.has(id))els.set(id,{hidden:false,innerHTML:'',textContent:'',scrollIntoView(){},addEventListener(k,f){this[k]=f},getContext(){return {fillStyle:'',fillRect(...args){draw.push(args)}}}});return els.get(id)};
+ let clipboard='';
+ const ctx=vm.createContext({document:{getElementById:get},location:{search:query},URLSearchParams,crypto:webcrypto,window:{scrollTo(){}},navigator:{clipboard:{writeText:async s=>clipboard=s}},console});
+ const run=s=>vm.runInContext(s,ctx);
+ run(src('assets/restaurant-catalog.js'));run(src('assets/landmark-qr.js'));run(guestScript);
+ return {get,run,draw,clip:()=>clipboard};
+}
+const guest=setup('?table=7');
+assert.equal(guest.get('tableTag').textContent,'Ширээ 07');
+assert.equal(guest.get('menuApp').hidden,false);
+assert.equal((guest.get('dishes').innerHTML.match(/class="dish"/g)||[]).length,8);
+guest.get('dishes').click({target:{dataset:{i:'0',delta:'1'}}});
+guest.get('dishes').click({target:{dataset:{i:'3',delta:'1'}}});
+assert.equal(guest.get('total').textContent,'66,500 ₮');
+guest.get('makeCode').onclick();
+const code=guest.get('codeText').textContent;
+assert.match(code,/^LM1-07-/);
+assert.equal(guest.get('orderCode').hidden,false);
+assert.ok(guest.draw.length>100);
+guest.get('makeCode').onclick();assert.equal(guest.get('codeText').textContent,code);
+await guest.get('copyCode').onclick();assert.equal(guest.clip(),code);
+guest.get('dishes').click({target:{dataset:{i:'0',delta:'1'}}});
+assert.equal(guest.get('orderCode').hidden,true);guest.get('makeCode').onclick();assert.notEqual(guest.get('codeText').textContent,code);
+const invalid=setup('?table=99');assert.equal(invalid.get('tablePicker').hidden,false);assert.equal((invalid.get('tableList').innerHTML.match(/<a href=/g)||[]).length,12);
+console.log('PASS: QR menu table routing, selection, total, actual QR matrix rendering, stable code, cart edit invalidation, copy, invalid table handling');
