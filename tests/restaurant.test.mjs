@@ -10,7 +10,7 @@ const sandbox={document,window:{scrollTo(){}},localStorage:{getItem:k=>values.ge
 const ctx=vm.createContext(sandbox);
 function run(code){return vm.runInContext(code,ctx)}
 function check(expr,result){assert.deepEqual(JSON.parse(JSON.stringify(run(expr))),result,expr)}
-for(const name of ['restaurant-catalog.js','landmark-qr.js','restaurant-pos.js'])run(fs.readFileSync(new URL('../assets/'+name,import.meta.url),'utf8'));
+for(const name of ['restaurant-catalog.js','landmark-qr.js','restaurant-service.js','restaurant-pos.js'])run(fs.readFileSync(new URL('../assets/'+name,import.meta.url),'utf8'));
 run(script);
 function submit(fields){elements.get('modalForm').onsubmit({preventDefault(){},currentTarget:{data:Object.entries(fields)}})}
 run("selectRole('restaurant');enterDemo()");
@@ -52,6 +52,19 @@ check("currentOrder().lines.map(l=>l.state)",['draft','draft','draft']);
 check("currentOrder().lines.map(l=>l.qty)",[1,2,1]);
 assert.throws(()=>run("importGuestCode(c)"),/өмнө нь/);
 check("JSON.parse(localStorage.getItem(key)).posOrders.filter(o=>o.table==='12').length",1);
+run("let waiter=LandmarkService.code('3','waiter','ABCDEF1234');let bill=LandmarkService.code('3','bill','ABCDEF1235');LandmarkService.put(waiter);posTab='floor';render()");
+assert.match(elements.get('content').innerHTML,/🔔 Зөөгч/);
+check("serviceCount('3')",1);
+run("posTab='service';render();$('serviceInput').value=bill;importServiceRequest()");
+check("serviceCount('3')",2);
+assert.match(elements.get('content').innerHTML,/Тооцоо хүсэх/);
+run("handleService(waiter,'acknowledged')");
+check("LandmarkService.list().find(r=>r.code===waiter).status",'acknowledged');
+run("handleService(waiter,'completed');handleService(bill,'completed')");
+check("serviceCount('3')",0);
+assert.throws(()=>run("LandmarkService.parse('LS1-99-W-ABCDEF1234-00')"),/код буруу/);
+run("LandmarkService.put(bill)");
+check("serviceCount('3')",0);
 run("selectRole('staff')");assert.throws(()=>run("importGuestCode(LandmarkMenu.makeCode('1',[1,0,0,0,0,0,0,0],'AABBCCDDEEF0'))"),/эрхгүй/);
 check("hotelRoomCatalog.length",58);
 console.log('PASS: 12 tables, seat-specific orders, kitchen, payment, cleaning, reservations, seat config, QR links, code validation, reviewed import, duplicate protection, role guard, existing PMS');

@@ -8,9 +8,9 @@ function setup(query){
  const els=new Map(),draw=[];
  const get=id=>{if(!els.has(id))els.set(id,{hidden:false,innerHTML:'',textContent:'',scrollIntoView(){},addEventListener(k,f){this[k]=f},getContext(){return {fillStyle:'',fillRect(...args){draw.push(args)}}}});return els.get(id)};
  let clipboard='';
- const ctx=vm.createContext({document:{getElementById:get},location:{search:query},URLSearchParams,crypto:webcrypto,window:{scrollTo(){}},navigator:{clipboard:{writeText:async s=>clipboard=s}},console});
+ const data=new Map();const ctx=vm.createContext({localStorage:{getItem:k=>data.get(k)||null,setItem:(k,v)=>data.set(k,v)},document:{getElementById:get},location:{search:query},URLSearchParams,crypto:webcrypto,window:{scrollTo(){}},navigator:{clipboard:{writeText:async s=>clipboard=s}},console});
  const run=s=>vm.runInContext(s,ctx);
- run(src('assets/restaurant-catalog.js'));run(src('assets/landmark-qr.js'));run(guestScript);
+ run(src('assets/restaurant-catalog.js'));run(src('assets/landmark-qr.js'));run(src('assets/restaurant-service.js'));run(guestScript);
  return {get,run,draw,clip:()=>clipboard};
 }
 const guest=setup('?table=7');
@@ -29,5 +29,12 @@ guest.get('makeCode').onclick();assert.equal(guest.get('codeText').textContent,c
 await guest.get('copyCode').onclick();assert.equal(guest.clip(),code);
 guest.get('dishes').click({target:{dataset:{i:'0',delta:'1'}}});
 assert.equal(guest.get('orderCode').hidden,true);guest.get('makeCode').onclick();assert.notEqual(guest.get('codeText').textContent,code);
+guest.get('callWaiter').onclick();assert.match(guest.get('serviceRequests').innerHTML,/LS1-07-W-/);
+guest.get('callWaiter').onclick();assert.equal(guest.run('LandmarkService.pending().length'),1);
+guest.get('requestBill').onclick();assert.equal(guest.run('LandmarkService.pending().length'),2);
+assert.equal(guest.get('requestBill').disabled,true);
+guest.run("LandmarkService.update(LandmarkService.pending().find(r=>r.kind==='bill').code,'completed');renderService()");
+assert.equal(guest.get('requestBill').disabled,false);
+guest.get('searchDish').input({target:{value:'стейк'}});assert.equal((guest.get('dishes').innerHTML.match(/class="dish"/g)||[]).length,1);
 const invalid=setup('?table=99');assert.equal(invalid.get('tablePicker').hidden,false);assert.equal((invalid.get('tableList').innerHTML.match(/<a href=/g)||[]).length,12);
 console.log('PASS: QR menu table routing, selection, total, actual QR matrix rendering, stable code, cart edit invalidation, copy, invalid table handling');
