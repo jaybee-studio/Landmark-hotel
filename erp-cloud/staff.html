@@ -1,0 +1,79 @@
+<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Landmark ERP · Staff</title><style>
+:root{font:15px/1.5 system-ui;color:#142f46;background:#f3f5f7}*{box-sizing:border-box}body{margin:0}header{background:#142f46;color:white;padding:18px 24px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header b{letter-spacing:.08em;color:#e0c28e}main{max-width:1300px;margin:0 auto;padding:18px;display:grid;grid-template-columns:210px minmax(0,1fr);gap:15px}#nav,.panel{background:white;border:1px solid #dce4eb;border-radius:12px;padding:15px}#nav button{display:block;width:100%;text-align:left;margin:6px 0}.panel{min-width:0;margin-bottom:14px}button,input,select{font:inherit}button{border:1px solid #cbd7e0;background:#fff;color:#17364d;padding:8px 12px;border-radius:7px;cursor:pointer}button[aria-current=true],button.primary{background:#193f58;color:white;border-color:#193f58}button:disabled{opacity:.5;cursor:not-allowed}select,input{max-width:100%;padding:8px;border:1px solid #cbd7e0;border-radius:7px;background:white}#forms form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin-top:12px}label{display:grid;gap:4px;font-weight:600}label small{font-weight:400;color:#61788a}.overflow{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left}th,td{border-bottom:1px solid #e4e9ed;padding:9px;white-space:nowrap}th{background:#f5f8fa}#status{padding:10px 15px;border-radius:8px;background:#fff0d7;color:#6b4400;white-space:pre-wrap}.ok{background:#dff3e7!important;color:#155437!important}h1{font-size:22px;margin:0 0 12px}h2{font-size:17px;margin:2px 0 10px}#app[hidden],#forms[hidden],#nav[hidden]{display:none}#lock{max-width:700px;margin:20px auto;padding:20px}.subtle{color:#60798b;font-size:13px}.summary{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}.summary>div{padding:10px;border:1px solid #dce4eb;border-radius:9px}.summary b{display:block;font-size:20px}@media(max-width:720px){main{grid-template-columns:1fr;padding:10px}#nav{display:flex;overflow:auto;gap:6px}#nav button{width:auto;white-space:nowrap}header{padding:12px}}
+</style></head><body><header><b>NOMADIA · LANDMARK ERP</b><span id="session">Эрх шалгаж байна…</span></header>
+<section id="lock" class="panel"><h1>Ажилтны хамгаалалттай систем</h1><p id="lockText">Хандалт, ажилтны эрхийг серверээр баталгаажуулж байна.</p><button id="retry">Дахин шалгах</button><p class="subtle">Бодит нууц үгээ энэ хуудсанд бүү оруул. Байгууллагын Access хандалт шаардлагатай. Демо өгөгдлийг үйлдвэрлэлийн системд оруулахгүй.</p></section>
+<main id="app" hidden><nav id="nav" aria-label="ERP цэс"></nav><section><div class="panel"><label id="branchWrap">Салбар<select id="branch"></select></label><h1 id="title"></h1><p id="status" role="status" aria-live="polite"></p><button id="refresh">Шинэчлэх</button><label id="viewWrap" hidden>POS харагдац<select id="view"></select></label></div><div id="data" class="panel overflow"></div><div id="forms" class="panel" hidden><h2>Үйлдэл</h2><label>Үйлдэл сонгох<select id="actions"></select></label><div id="form"></div><p class="subtle">Хадгалалт серверийн хариугаар баталгаажна. Дүнг гараар өөрчлөх, төлбөр бодитоор шилжүүлэхгүй.</p></div></section></main>
+<script>
+'use strict';
+const E=id=>document.getElementById(id),title={dashboard:'Хяналтын самбар',rooms:'Өрөө / байшин',bookings:'Захиалга',payments:'Төлбөрийн бүртгэл',housekeeping:'Өрөө үйлчилгээ',inventory:'Агуулах',staff:'Хүний нөөц',attendance:'Цаг бүртгэл',pos:'Ресторан · POS',finance:'Санхүү',channels:'Гадаад календарь',accounts:'Ажилтны эрх',ai:'Өгөгдөлд тулгуурласан тайлан'};
+const branchName={hotel:'Landmark Hotel',restaurant:'Landmark Restaurant',resort:'Bugat Resort'},posViews={'':'Захиалга',':menu':'Хоолны цэс',':tables':'Ширээнүүд',':shifts':'Кассын ээлж',':lines':'Гал тогоо',':settlements':'Төлбөрүүд'};
+const label={id:'ID',branch_id:'Салбар',unit_id:'Өрөө ID',number:'Дугаар',unit_type:'Төрөл',floor:'Давхар',daily_rate:'Хоногийн үнэ',active:'Идэвхтэй',guest_name:'Зочны нэр',guest_phone:'Утас',arrival:'Ирэх',departure:'Гарах',status:'Төлөв',total:'Нийт',nightly_rate:'Хоногийн үнэ',version:'Хувилбар',amount:'Дүн',method:'Төлбөрийн арга',created_at:'Огноо',description:'Утга',kind:'Төрөл',quantity:'Тоо',min_quantity:'Доод нөөц',sku:'SKU',name:'Нэр',unit:'Нэгж',job_title:'Албан тушаал',display_name:'Нэр',base_salary:'Үндсэн цалин',email:'И-мэйл',role:'Эрх',table_id:'Ширээ ID',price:'Үнэ',category:'Ангилал',unit_price:'Нэгж үнэ',name_snapshot:'Хоол',opening:'Эхний бэлэн',counted:'Тоолсон бэлэн',distance_m:'Зай (м)',accuracy_m:'Нарийвчлал (м)',rooms:'Өрөө',occupied:'Байрлаж буй',open_orders:'Нээлттэй захиалга',income:'Орлого',expense:'Зарлага'};
+const fields={
+ id:{type:'text'},version:{type:'number'},floor:{type:'number'},daily_rate:{type:'number'},arrival:{type:'date'},departure:{type:'date'},walkin:{type:'checkbox'},amount:{type:'number'},quantity:{type:'number'},min_quantity:{type:'number'},delta:{type:'number'},base_salary:{type:'number'},price:{type:'number'},seats:{type:'number'},opening:{type:'number'},counted:{type:'number'},tender:{type:'number'},method:{options:['cash','card','bank']},kind:{options:['income','expense']},source:{options:['maintenance','booking','agoda','expedia','other']},from:{options:['draft','sent','preparing','ready']}
+};
+const acts={
+ rooms:[['room-create','Өрөө нэмэх',['number','unit_type','floor','daily_rate'],'manager']],
+ bookings:[['booking-create','Захиалга / шууд оруулах',['unit_id','guest_name','phone','arrival','departure','walkin']],['booking-checkin','Зочин оруулах',['id','version']],['booking-extend','Хугаа сунгах',['id','version','departure']],['booking-move','Өрөө солих',['id','version','unit_id']],['booking-checkout','Зочин гаргах',['id','version']],['booking-cancel','Захиалга цуцлах',['id','version']],['booking-payment','Төлбөр бүртгэх',['booking_id','amount','method']]],
+ payments:[['booking-payment','Төлбөр бүртгэх',['booking_id','amount','method']]],
+ inventory:[['stock-create','Бараа нэмэх',['sku','name','unit','quantity','min_quantity'],'manager'],['stock-move','Орлого / зарлага',['stock_id','delta','reason'],'manager']],
+ staff:[['staff-create','Ажилтан нэмэх',['display_name','job_title','base_salary'],'manager']],
+ housekeeping:[['housekeeping-start','Цэвэрлэгээ эхлүүлэх',['id']]],
+ channels:[['calendar-block','Календарийн хаалт',['unit_id','source','reference','arrival','departure']]],
+ finance:[['finance-record','Гүйлгээ бүртгэх',['description','kind','amount'],'manager']],
+ pos:[['pos-menu-create','Хоол нэмэх',['name','category','price'],'manager'],['pos-table-create','Ширээ нэмэх',['number','seats'],'manager'],['pos-shift-open','Касс нээх',['opening']],['pos-order-create','Захиалга үүсгэх',['table_id']],['pos-line-add','Хоол нэмэх',['order_id','menu_id','quantity']],['pos-line-next','Гал тогооны төлөв ахиулах',['id','from']],['pos-payment','Төлбөр бүртгэх',['order_id','shift_id','method','tender']],['pos-shift-close','Ээлж хаах',['id','counted']]]
+};
+let session=null,current='dashboard',generation=0,rows=[],selected=null;
+function el(tag,text){const x=document.createElement(tag);if(text!==undefined)x.textContent=String(text);return x}
+function option(value,text){const x=el('option',text);x.value=value;return x}
+function message(t,ok=false){E('status').textContent=t;E('status').className=ok?'ok':''}
+function lock(t){E('lockText').textContent=t;E('lock').hidden=false;E('app').hidden=true;E('session').textContent='Хандалтгүй';session=null}
+async function api(module,branch,body){
+ const q=new URLSearchParams({module});if(branch)q.set('branch',branch);
+ const r=await fetch('/api/erp?'+q,{credentials:'same-origin',cache:'no-store',redirect:'error',...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ if(!r.headers.get('content-type')?.includes('application/json'))throw new Error('ERP хамгаалалттай сервер хараахан ажиллаагүй байна.');
+ const data=await r.json();if(!r.ok){const e=new Error(data.error||'Сервер хүсэлтийг зөвшөөрсөнгүй.');e.code=r.status;throw e}return data
+}
+function permittedModule(m){return session?.modules.includes(m)&&!(E('branch').value==='restaurant'&&['rooms','bookings','payments','housekeeping','channels'].includes(m))&&!(E('branch').value!=='restaurant'&&m==='pos')}
+function nav(){
+ E('nav').replaceChildren();for(const m of session.modules.filter(permittedModule)){const b=el('button',title[m]||m);b.type='button';b.setAttribute('aria-current',String(m===current));b.onclick=()=>{current=m;selected=null;E('view').value='';nav();load()};E('nav').append(b)}
+}
+async function start(){
+ lock('Хандалтыг дахин шалгаж байна…');try{
+ const s=await api('session');if(!s.role||!Array.isArray(s.modules)||!s.modules.every(m=>typeof title[m]==='string'))throw new Error('Ажилтны эрх тодорхойгүй.');
+ session=s;const b=E('branch');b.replaceChildren();for(const key of s.role==='manager'?Object.keys(branchName):[s.branch])if(branchName[key])b.append(option(key,branchName[key]));
+ if(!b.value)throw new Error('Ажилтны салбар тодорхойгүй.');
+ E('session').textContent='Серверээр баталгаажсан · '+s.role;E('lock').hidden=true;E('app').hidden=false;current=permittedModule('dashboard')?'dashboard':s.modules.find(permittedModule);nav();await load();
+ }catch(e){lock('Серверт нэвтрэх Access эрх ба идэвхтэй ажилтны бүртгэл шаардлагатай. '+e.message)}
+}
+function show(data){E('data').replaceChildren();selected=null;rows=Array.isArray(data)?data:[];if(!Array.isArray(data)){
+ const list=el('div');list.className='summary';for(const [k,v] of Object.entries(data||{})){const box=el('div');box.append(el('span',label[k]||k),el('b',v));list.append(box)}E('data').append(list);return}
+ if(!data.length){E('data').append(el('p','Одоогоор баталгаатай бүртгэл алга.'));return}
+ const keys=Object.keys(data[0]);const t=el('table'),head=el('thead'),tr=el('tr');for(const key of keys)tr.append(el('th',label[key]||key));tr.append(el('th','Сонгох'));head.append(tr);const body=el('tbody');
+ for(const row of data){const tr=el('tr');for(const key of keys)tr.append(el('td',row[key]??'—'));const td=el('td'),b=el('button','Сонгох');b.type='button';b.onclick=()=>{selected=row;message('Сонгосон бүртгэл: '+(row.id||row.number||''),true);buildForm()};td.append(b);tr.append(td);body.append(tr)}
+ t.append(head,body);E('data').append(t)
+}
+function buildForm(){
+ const a=(acts[current]||[]).filter(x=>!x[3]||x[3]===session.role).find(x=>x[0]===E('actions').value);E('form').replaceChildren();if(!a)return;
+ const form=el('form');for(const key of a[2]){
+ const config=fields[key]||{type:'text'},lbl=el('label',label[key]||key);let field;
+ if(config.options){field=el('select');for(const v of config.options)field.append(option(v,v))}else{field=el('input');field.type=config.type;field.required=!['phone','floor','table_id','walkin','tender'].includes(key);if(config.type==='number')field.step='1';if(config.type==='checkbox')field.checked=false}
+ field.name=key;if(selected){const suggestions={booking_id:selected.id,stock_id:selected.id,order_id:selected.id,menu_id:selected.id,unit_id:selected.unit_id??selected.id,shift_id:selected.shift_id??selected.id,id:selected.id,version:selected.version,from:selected.status};let value=selected[key]??suggestions[key];if(value!==undefined&&field.type!=='checkbox')field.value=value}
+ lbl.append(field);form.append(lbl)
+ }
+ const go=el('button','Серверт хадгалах');go.className='primary';go.type='submit';form.append(go);
+ form.onsubmit=async ev=>{ev.preventDefault();if(go.disabled)return;go.disabled=true;const branch=E('branch').value,data={action:a[0],branch};
+ for(const field of form.elements){if(!field.name)continue;data[field.name]=field.type==='checkbox'?field.checked:field.type==='number'?(field.value===''?null:Number(field.value)):field.value.trim()}
+ if(data.table_id==='')data.table_id=null;
+ if(data.tender===null&&data.method!=='cash')delete data.tender;
+ try{const r=await api(current,branch,data);message('Сервер хадгаллаа · '+r.id,true);await load(true)}catch(e){if(e.code===401||e.code===403){await start()}else message('Хадгалаагүй: '+e.message)}finally{go.disabled=false}
+ };E('form').append(form)
+}
+function setupActions(){const a=(acts[current]||[]).filter(x=>!x[3]||x[3]===session.role);E('actions').replaceChildren();for(const x of a)E('actions').append(option(x[0],x[1]));E('forms').hidden=!a.length;buildForm()}
+async function load(keep=false){const g=++generation,b=E('branch').value;if(!permittedModule(current)){current=session.modules.find(permittedModule);nav()}E('title').textContent=title[current];E('viewWrap').hidden=current!=='pos';if(!keep)message('Серверээс мэдээлэл уншиж байна…');E('forms').hidden=true;E('data').replaceChildren();
+ try{const data=await api(current+(current==='pos'?E('view').value:''),b);if(g!==generation)return;show(data.result);setupActions();if(!keep)message('Баталгаатай серверийн бүртгэл',true);
+ if(current==='attendance')message('Ирц бүртгэхэд баталгаатай ажлын байр, төхөөрөмжийн эрх, хугацаатай QR нэвтрүүлсний дараа ажиллана.');
+ if(current==='housekeeping')message('9 зургийг хувийн хадгалалтаар баталгаажуулах холболт хараахан идэвхгүй байна.');
+ }catch(e){if(g!==generation)return;if(e.code===401||e.code===403){lock('Хандалт дууссан эсвэл эрхгүй. '+e.message);return}message('Уншиж чадсангүй: '+e.message)}
+}
+for(const [v,l] of Object.entries(posViews))E('view').append(option(v,l));E('retry').onclick=start;E('refresh').onclick=()=>load();E('view').onchange=()=>load();E('actions').onchange=buildForm;E('branch').onchange=()=>{selected=null;nav();load()};start();
+</script></body></html>
