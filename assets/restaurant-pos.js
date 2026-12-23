@@ -29,42 +29,69 @@ function editTableSettings(){
  modal('Ширээ '+t.id+' · Тохиргоо',fields,f=>{let state=Object.keys(floorLabels).find(k=>floorLabels[k]===f.state),seats=isAdmin?Number(f.seats):t.seats,note=f.note.trim()==='—'?'':f.note.trim();if(!state||!Number.isInteger(seats)||seats<2||seats>10||note.length>80)throw Error('Суудал 2–10, тэмдэглэл 80 тэмдэгтээс ихгүй байна.');let open=db.posOrders.find(o=>o.table===t.id&&o.status==='open');if(open&&state!=='occupied')throw Error('Энэ ширээнд нээлттэй захиалга байна.');if(open&&open.lines.some(l=>l.seat&&l.seat!=='shared'&&Number(l.seat)>seats))throw Error('Захиалгатай суудлыг хасаж болохгүй.');db.posTableMeta[t.id]={state,note,seats};posCommit('Ширээний тохиргоо хадгалагдлаа.')});
 }
 function tableQRPage(){
- const items=LandmarkMenu.tables.map(t=>'<article class="qr-table-card" id="qr-table-'+t.id+'"><div class="qr-table-brand"><b>LANDMARK RESTAURANT</b><small>NOMADIA GROUP</small></div><h3>Ширээ '+String(t.id).padStart(2,'0')+'</h3><canvas data-table-qr="'+t.id+'" aria-label="Ширээ '+t.id+' QR меню"></canvas><p>Камераар уншуулж меню үзнэ үү</p><div class="qr-table-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="'+LandmarkMenu.url(t.id)+'">Меню нээх</a><button class="btn" onclick="printTableQR(&quot;'+t.id+'&quot;)">Хэвлэх</button><button class="btn" onclick="downloadTableQR(&quot;'+t.id+'&quot;)">PNG</button></div></article>').join('');
- return '<section class="panel"><div class="sectionhead"><div><h2>Ширээний QR меню</h2><p class="subtle">Утасны камераар уншуулахад тухайн ширээний меню нээгдэнэ.</p></div><button class="btn primary" onclick="printTableQR()">Бүгдийг хэвлэх</button></div><div class="qr-notice"><b>Туршилтын меню · үйлчлэгчээр баталгаажуулах</b><p>Зочин сонгосон хоолны кодоо гаргана. POS-д код оруулж баталгаажуулна. Автомат сервер дамжуулалт, бодит QPay холбогдоогүй.</p></div><div class="qr-table-grid" id="qrSheet">'+items+'</div></section>';
+ const items=LandmarkMenu.tables.map(t=>'<article class="qr-table-card" id="qr-table-'+t.id+'"><div class="qr-table-brand"><b>LANDMARK RESTAURANT</b><small>NOMADIA GROUP</small></div><h3>Ширээ '+String(t.id).padStart(2,'0')+'</h3><canvas data-table-qr="'+t.id+'" aria-label="Ширээ '+t.id+' QR меню"></canvas><p>Камераар уншуулж меню үзнэ үү</p><div class="qr-table-actions"><a class="btn" target="_blank" rel="noopener noreferrer" href="'+LandmarkOrders.guestURL(t.id,guestTableTokens)+'">Меню нээх</a><button class="btn" onclick="printTableQR(&quot;'+t.id+'&quot;)">Хэвлэх</button><button class="btn" onclick="downloadTableQR(&quot;'+t.id+'&quot;)">PNG</button></div></article>').join('');
+ return '<section class="panel"><div class="sectionhead"><div><h2>Ширээний QR меню</h2><p class="subtle">Утасны камераар уншуулахад тухайн ширээний меню нээгдэнэ.</p></div><button class="btn primary" onclick="printTableQR()">Бүгдийг хэвлэх</button></div><div class="qr-notice"><b>'+(Object.keys(guestTableTokens).length?'Шууд захиалгын хамгаалалттай QR':'Демо QR · энэ браузер дотор')+'</b><p>'+(Object.keys(guestTableTokens).length?'Зочин ширээний QR-г уншаад хоолоо сонгож захиална. Захиалга кассын мэдэгдэлд ирнэ.':'Кассын хэсэгт серверийн холболтоо асаасны дараа төхөөрөмж хооронд ажиллах QR гарна.')+'</p></div><div class="qr-table-grid" id="qrSheet">'+items+'</div></section>';
 }
 function renderTableQRCodes(){
- document.querySelectorAll('[data-table-qr]').forEach(c=>{try{LandmarkQR.draw(c,LandmarkMenu.url(c.dataset.tableQr),250)}catch(e){c.title='QR үүсгэж чадсангүй'}})
+ document.querySelectorAll('[data-table-qr]').forEach(c=>{try{LandmarkQR.draw(c,LandmarkOrders.guestURL(c.dataset.tableQr,guestTableTokens),250)}catch(e){c.title='QR үүсгэж чадсангүй'}})
 }
 function printTableQR(t){
  if(!canBranch(branches[1])||t&&!LandmarkMenu.isTable(t))return;
  const cards=document.querySelectorAll('#qrSheet .qr-table-card');cards.forEach(c=>c.classList.toggle('qr-exclude',!!t&&c.id!=='qr-table-'+t));document.body.classList.add('printing-table-qr');try{window.print()}finally{document.body.classList.remove('printing-table-qr');cards.forEach(c=>c.classList.remove('qr-exclude'))}
 }
 function downloadTableQR(t){if(!canBranch(branches[1])||!LandmarkMenu.isTable(t))return;let c=document.querySelector('#qr-table-'+t+' canvas');if(!c)return;let a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='landmark-menu-table-'+t+'.png';a.click()}
-function guestOrderPanel(){return '<div class="qr-import"><h3>QR менюгийн захиалга авах</h3><p class="subtle">Зочны утсан дээрх кодыг оруулж шалгана.</p><label for="guestOrderInput">Захиалгын код</label><div class="qr-import-row"><input id="guestOrderInput" type="text" maxlength="50" autocomplete="off" autocapitalize="characters" placeholder="LM1-..." aria-label="Захиалгын код"><button class="btn primary" onclick="previewGuestCode()">Шалгах</button><label class="btn qr-file-label">QR зураг унших<input type="file" accept="image/*" capture="environment" onchange="scanGuestQR(this.files[0]);this.value=&quot;&quot;" aria-label="Захиалгын QR зураг"></label></div><div class="subtle" id="guestOrderError" role="status"></div><div id="guestOrderPreview"></div></div>'}
-function guestAlreadyUsed(code){return db.posOrders.some(o=>(o.guestCodes||[]).some(c=>c===code||c.split('-')[2]===code.split('-')[2]))}
-function prepareGuest(raw){const v=LandmarkMenu.parseCode(raw);if(guestAlreadyUsed(v.code))throw Error('Энэ код өмнө нь бүртгэгдсэн байна.');if(tableState(v.table)==='cleaning')throw Error('Ширээ цэвэрлэгээнд байна. Эхлээд бэлэн төлөвт шилжүүлнэ үү.');return v}
-function previewGuestCode(raw){
+/* Direct guest-order inbox. Cashier verifies before sending to the kitchen. */
+let guestOrderRows=[],guestTableTokens={},guestPollBusy=false,guestStaffAuth=LandmarkOrders.staffToken(),guestSync='',guestKnown=new Set(),guestPollPrimed=false,guestActionBusy=false;
+function guestPending(){return guestOrderRows.filter(r=>r.status==='pending')}
+function guestImported(id){return db.posOrders.some(o=>(o.directGuestIds||[]).includes(id))}
+function guestInboxBar(){return '<div id="guestInboxBanner" class="panel" style="padding:12px 16px;margin:12px 0;border-left:4px solid #b89760" role="status" aria-live="polite">'+guestInboxBannerMarkup()+'</div>'}
+function guestInboxBannerMarkup(){let n=guestPending().length;return '<div class="sectionhead" style="margin:0"><div><strong>🔔 QR менюгийн мэдэгдэл '+n+'</strong><small class="subtle" style="display:block">'+(guestStaffAuth?'Серверийн холболт':'Демо · нэг браузер')+(guestSync?' · '+esc(guestSync):'')+'</small></div><button class="btn '+(n?'primary':'')+'" onclick="posTab=&quot;cashier&quot;;render()">Кассын мэдэгдэл</button></div>'}
+function guestOrderPanel(){return '<div class="qr-import"><div class="sectionhead"><div><h3>🔔 QR менюгээс ирсэн захиалга</h3><p class="subtle">Ширээний дугаар, хоол, нийт дүн автоматаар ирнэ.</p></div><button class="btn" onclick="refreshGuestOrders(true)">Шинэчлэх</button></div><details '+(!guestStaffAuth?'':'')+'><summary>Төхөөрөмж хооронд холбох · кассын эрх</summary><p class="subtle">Нууц эрхийг зөвхөн кассын төхөөрөмж дээр нэг удаа оруулна. Зочин нэмэлт код оруулахгүй.</p><div class="qr-import-row"><input id="guestStaffToken" type="password" autocomplete="off" placeholder="Кассын серверийн эрх" aria-label="Кассын серверийн эрх"><button class="btn primary" onclick="connectGuestStaff()">Холбох</button>'+(guestStaffAuth?'<button class="btn" onclick="disconnectGuestStaff()">Салгах</button>':'')+'</div><p class="subtle" id="guestConnectStatus">'+esc(guestSync)+'</p></details><div id="guestOrderQueue">'+guestQueueMarkup()+'</div></div>'}
+function guestQueueMarkup(){
+ let rows=guestOrderRows.filter(r=>r.status==='pending'||r.status==='accepted'&&!guestImported(r.id)&&r.updatedAt>Date.now()-86400000);
+ if(!rows.length)return '<p class="subtle" style="margin:12px 0">Шинэ захиалга алга.</p>';
+ return rows.map(r=>'<div class="qr-order-review"><div class="sectionhead"><b>Ширээ '+esc(r.table)+' · '+(r.status==='accepted'?'Касст дахин сэргээх':'Шинэ захиалга')+'</b><small>'+new Date(r.createdAt).toLocaleTimeString('mn-MN',{hour:'2-digit',minute:'2-digit'})+'</small></div>'+r.quantities.map((q,i)=>q?'<div class="qr-review-line"><span>'+esc(menu[i][1])+' × '+q+'</span><b>'+money(menu[i][2]*q)+'</b></div>':'').join('')+'<div class="qr-review-total">Нийт <b>'+money(r.total)+'</b></div><div class="actions"><button class="btn primary" onclick="acceptDirectGuest(&quot;'+r.id+'&quot;)">Касст нэмэх</button>'+(r.status==='pending'?'<button class="btn" onclick="declineDirectGuest(&quot;'+r.id+'&quot;)">Татгалзах</button>':'')+'</div></div>').join('');
+}
+function paintGuestInbox(){let banner=$('guestInboxBanner'),queue=$('guestOrderQueue');if(banner)banner.innerHTML=guestInboxBannerMarkup();if(queue)queue.innerHTML=guestQueueMarkup();let status=$('guestConnectStatus');if(status)status.textContent=guestSync}
+async function refreshGuestOrders(force=false){
+ if(typeof page==='undefined'||page!=='restaurant'||!canBranch(branches[1])||guestPollBusy||(!force&&document.hidden))return;
+ guestPollBusy=true;const auth=guestStaffAuth;
+ try{
+  const rows=await LandmarkOrders.staffList(auth);if(auth!==guestStaffAuth)return;
+  let fresh=rows.filter(r=>r.status==='pending'&&!guestKnown.has(r.id));
+  guestOrderRows=rows;guestSync=auth?'Холбогдсон':'Энэ төхөөрөмжийн туршилт';
+  if(fresh.length&&guestPollPrimed)toast('🔔 QR меню: '+fresh.length+' шинэ захиалга, ширээ '+fresh.map(r=>r.table).join(', '));
+  guestKnown=new Set(rows.map(r=>r.id));guestPollPrimed=true;paintGuestInbox();
+ }catch(e){if(auth===guestStaffAuth){guestSync='Сервер холбогдохгүй байна. '+e.message;paintGuestInbox()}}
+ finally{guestPollBusy=false}
+}
+async function connectGuestStaff(){
  if(!canBranch(branches[1]))return;
- let node=$('guestOrderPreview'),err=$('guestOrderError');node.innerHTML='';err.textContent='';guestIncoming=null;
- try{let v=prepareGuest(raw??$('guestOrderInput').value);guestIncoming=v;node.innerHTML='<div class="qr-order-review"><b>Ширээ '+v.table+'</b><p class="subtle">Үйлчлэгч ширээний дугаар, хоол, үнийг зочинтой тулгаж баталгаажуулна.</p>'+v.quantities.map((q,i)=>q?'<div class="qr-review-line"><span>'+esc(menu[i][1])+' × '+q+'</span><b>'+money(menu[i][2]*q)+'</b></div>':'').join('')+'<div class="qr-review-total">Нийт <b>'+money(v.total)+'</b></div><button class="btn primary" onclick="confirmGuestOrder()">Ширээ '+v.table+' дээр бүртгэх</button></div>'}catch(e){err.textContent=e.message}
+ let input=$('guestStaffToken'),auth=input?.value.trim();if(!auth||auth.length<32){$('guestConnectStatus').textContent='Кассын хүчинтэй эрхийг оруулна уу.';return}
+ try{let tables=await LandmarkOrders.staffTables(auth);const rows=await LandmarkOrders.staffList(auth);guestTableTokens=tables;guestStaffAuth=auth;guestOrderRows=rows;LandmarkOrders.setStaffToken(auth);input.value='';guestSync='Холбогдсон';guestPollPrimed=false;render();toast('Касс сервертэй холбогдлоо. QR меню хэсгээс хамгаалалттай ширээний QR авна уу.');}
+ catch(e){$('guestConnectStatus').textContent=e.message}
 }
-async function scanGuestQR(file){
- if(!file||!canBranch(branches[1]))return;
- if(!('BarcodeDetector' in window)){$('guestOrderError').textContent='Энэ браузер QR зураг уншихгүй байна. Зочны кодыг гараар оруулна уу.';return}
- try{if(file.size>10000000||!file.type.startsWith('image/'))throw Error();let detector=new BarcodeDetector({formats:['qr_code']}),bitmap=await createImageBitmap(file);let result;try{result=await detector.detect(bitmap)}finally{bitmap.close()}if(!result.length)throw Error();if(page!=='restaurant'||posTab!=='cashier')return;$('guestOrderInput').value=result[0].rawValue;previewGuestCode()}catch(e){if(page==='restaurant'&&posTab==='cashier')$('guestOrderError').textContent='QR код уншигдсангүй. Кодыг гараар оруулна уу.'}
-}
-function importGuestCode(code){
- if(!canBranch(branches[1]))throw Error('Үйлдэл хийх эрхгүй.');
- const v=prepareGuest(code),prior=db.posOrders.find(o=>o.table===v.table&&o.status==='open'),o=prior?{...prior,lines:prior.lines.map(l=>({...l})),guestCodes:[...(prior.guestCodes||[])]}:{id:id(),no:(db.posCounter||0)+1,table:v.table,status:'open',createdAt:new Date().toISOString(),createdBy:roleProfiles[demoRole].user,lines:[],note:'',discount:0,guestCodes:[]};
- v.quantities.forEach((q,i)=>{if(q)o.lines.push({id:id(),menuIndex:i,name:menu[i][1],price:menu[i][2],qty:q,state:'draft',seat:'shared',note:'QR менюгийн сонголт'})});o.guestCodes.push(v.code);
+function disconnectGuestStaff(){guestStaffAuth='';guestTableTokens={};guestOrderRows=[];guestKnown.clear();guestPollPrimed=false;LandmarkOrders.setStaffToken('');render();refreshGuestOrders(true)}
+async function restoreGuestStaff(){if(!guestStaffAuth)return;try{const auth=guestStaffAuth,tables=await LandmarkOrders.staffTables(auth);if(auth===guestStaffAuth){guestTableTokens=tables;if(typeof page!=='undefined'&&page==='restaurant'&&posTab==='qr')render()}}catch{}}
+function importDirectGuest(r){
+ const v=LandmarkOrders.validate(r);if(guestImported(v.id))return;
+ if(tableState(v.table)==='cleaning')throw Error('Ширээ цэвэрлэгээнд байна. Эхлээд бэлэн төлөвт шилжүүлнэ үү.');
+ const prior=db.posOrders.find(o=>o.table===v.table&&o.status==='open'),o=prior?{...prior,lines:prior.lines.map(l=>({...l})),directGuestIds:[...(prior.directGuestIds||[])]}:{id:id(),no:(db.posCounter||0)+1,table:v.table,status:'open',createdAt:new Date().toISOString(),createdBy:roleProfiles[demoRole].user,lines:[],note:'',discount:0,directGuestIds:[]};
+ v.quantities.forEach((q,i)=>{if(q)o.lines.push({id:id(),menuIndex:i,name:menu[i][1],price:menu[i][2],qty:q,state:'draft',seat:'shared',note:'QR менюгийн захиалга'})});o.directGuestIds.push(v.id);
  const next={...db,posCounter:prior?db.posCounter:o.no,posOrders:prior?db.posOrders.map(x=>x.id===o.id?o:x):[...db.posOrders,o]};
- // Acknowledge only after storage succeeds; same code cannot be re-imported.
- try{localStorage.setItem(key,JSON.stringify(next))}catch(e){throw Error('Захиалга хадгалагдсангүй. Браузерын хадгалах зайг шалгана уу.')}
- db=next;posTable=v.table;posSeat='shared';posTab='cashier';guestIncoming=null;render();toast('QR менюгийн сонголт ширээ '+v.table+' дээр нэмэгдлээ. Гал тогоонд илгээхээс өмнө шалгана уу.');
- return o;
+ localStorage.setItem(key,JSON.stringify(next));db=next;posTable=v.table;posSeat='shared';posTab='cashier';
 }
-function confirmGuestOrder(){if(!guestIncoming)return;try{importGuestCode(guestIncoming.code)}catch(e){$('guestOrderError').textContent=e.message}}
-
+async function acceptDirectGuest(id){
+ if(!canBranch(branches[1])||guestActionBusy)return;let r=guestOrderRows.find(x=>x.id===id);if(!r||r.status==='declined')return;
+ guestActionBusy=true;try{if(tableState(r.table)==='cleaning')throw Error('Ширээ цэвэрлэгээнд байна. Эхлээд бэлэн төлөвт шилжүүлнэ үү.');
+  let accepted=r.status==='pending'?await LandmarkOrders.staffUpdate(id,'accepted',guestStaffAuth):r;
+  guestOrderRows=guestOrderRows.map(x=>x.id===id?accepted:x);importDirectGuest(accepted);render();toast('Ширээ '+r.table+' · QR захиалга касст нэмэгдлээ.');
+ }catch(e){toast(e.message);paintGuestInbox()}finally{guestActionBusy=false;refreshGuestOrders(true)}
+}
+async function declineDirectGuest(id){if(!canBranch(branches[1])||guestActionBusy)return;guestActionBusy=true;try{await LandmarkOrders.staffUpdate(id,'declined',guestStaffAuth);toast('Захиалгаас татгалзлаа.');}catch(e){toast(e.message)}finally{guestActionBusy=false;refreshGuestOrders(true)}}
+window.addEventListener('storage',e=>{if(e.key===LandmarkOrders.key&&!guestStaffAuth)refreshGuestOrders(true)});
+setInterval(()=>refreshGuestOrders(),8000);
+window.addEventListener('load',()=>{restoreGuestStaff();refreshGuestOrders(true)});
 /* Guest service requests; local demo + reviewed portable code handoff. */
 function serviceCount(table){return LandmarkService.pending(table).length}
 function serviceBadge(table){const active=LandmarkService.pending(table);return active.length?'<span class="floor-service">'+active.map(r=>r.kind==='waiter'?'🔔 Зөөгч':'▤ Тооцоо').join(' · ')+'</span>':''}

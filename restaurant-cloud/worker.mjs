@@ -1,9 +1,48 @@
 // Only this dedicated service DB is bound; never an existing application DB.
-// No order, payment, or personally identifying data is accepted.
+// Guest food orders and service requests only; no payments or personal data.
 const ORIGIN='https://jaybee-studio.github.io';
 const validTable=t=>Number.isInteger(t)&&t>=1&&t<=12;
 const validKind=k=>k==='waiter'||k==='bill';
 const actionStatuses=['acknowledged','completed'];
+const menuPrices=Object.freeze([8500,9500,25000,58000,32000,18000,19000,16000]);
+const validId=id=>typeof id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id);
+const validQuantities=q=>Array.isArray(q)&&q.length===menuPrices.length&&q.every(x=>Number.isInteger(x)&&x>=0&&x<=20)&&q.reduce((a,b)=>a+b,0)>=1&&q.reduce((a,b)=>a+b,0)<=60;
+const orderRow=r=>({id:r.id,table:String(r.table_no),quantities:JSON.parse(r.quantities),total:r.total,status:r.status,createdAt:r.created_at,updatedAt:r.updated_at});
+async function orderAction(p,db,env,isStaff,now,allowed){
+ if(p.action==='staff-orders'||p.action==='staff-order-update'){
+  if(!isStaff)return reply({error:'UNAUTHORIZED'},401,allowed);
+  if(p.action==='staff-order-update'){
+   if(!validId(p.id)||!['accepted','declined'].includes(p.status))return reply({error:'INVALID'},400,allowed);
+   await db.prepare("UPDATE guest_orders SET status=?,updated_at=? WHERE id=? AND status='pending'").bind(p.status,now,p.id).run();
+   const order=await db.prepare('SELECT * FROM guest_orders WHERE id=?').bind(p.id).first();
+   if(!order)return reply({error:'NOT_FOUND'},404,allowed);
+   if(order.status!==p.status)return reply({error:'CONFLICT'},409,allowed);
+   return reply({order:orderRow(order)},200,allowed);
+  }
+  const q=await db.prepare("SELECT * FROM guest_orders WHERE status='pending' OR updated_at>=? ORDER BY CASE WHEN status='pending' THEN 0 ELSE 1 END,created_at ASC LIMIT 150").bind(now-86400000).all();
+  return reply({orders:q.results.map(orderRow)},200,allowed);
+ }
+ if(!['guest-order','guest-order-status'].includes(p.action))return null;
+ if(!validTable(p.table)||!equal(p.tableToken,await tableKey(env.TABLE_MASTER,p.table)))return reply({error:'UNAUTHORIZED'},401,allowed);
+ if(!validId(p.id))return reply({error:'INVALID'},400,allowed);
+ let order=await db.prepare('SELECT * FROM guest_orders WHERE id=? AND table_no=?').bind(p.id,p.table).first();
+ if(p.action==='guest-order'){
+  if(!validQuantities(p.quantities))return reply({error:'INVALID'},400,allowed);
+  const q=JSON.stringify(p.quantities), total=p.quantities.reduce((n,x,i)=>n+x*menuPrices[i],0);
+  if(!order){
+   // Stable client ID for retries; cap simultaneous and recent requests per table.
+   await db.prepare(`INSERT OR IGNORE INTO guest_orders(id,table_no,quantities,total,status,created_at,updated_at)
+    SELECT ?,?,?,?,'pending',?,? WHERE
+    (SELECT COUNT(*) FROM guest_orders WHERE table_no=? AND status='pending')<10 AND
+    (SELECT COUNT(*) FROM guest_orders WHERE table_no=? AND created_at>=?)<20`).bind(p.id,p.table,q,total,now,now,p.table,p.table,now-3600000).run();
+   order=await db.prepare('SELECT * FROM guest_orders WHERE id=? AND table_no=?').bind(p.id,p.table).first();
+  }
+  if(!order)return reply({error:'ORDER_LIMIT'},429,allowed);
+  if(order.quantities!==q)return reply({error:'CONFLICT'},409,allowed);
+ }
+ if(!order)return reply({error:'NOT_FOUND'},404,allowed);
+ return reply({order:orderRow(order)},200,allowed);
+}
 const encoder=new TextEncoder();
 const MAX_BODY=2048;
 const HEADERS={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Vary':'Origin'};
@@ -35,6 +74,7 @@ async function handler(req,env){
  let p;try{p=await body(req)}catch{return reply({error:'INVALID'},400,allowed)}
  const db=env.DB,now=Date.now(),isStaff=equal(req.headers.get('Authorization'),'Bearer '+env.POS_TOKEN);
  try{
+  const handled=await orderAction(p,db,env,isStaff,now,allowed);if(handled)return handled;
   if(p.action==='staff-list'||p.action==='staff-tables'||p.action==='staff-update'){
    if(!isStaff)return reply({error:'UNAUTHORIZED'},401,allowed);
    if(p.action==='staff-tables')return reply({tables:await Promise.all(Array.from({length:12},async(_,i)=>({table:String(i+1),token:await tableKey(env.TABLE_MASTER,i+1)})))},200,allowed);
