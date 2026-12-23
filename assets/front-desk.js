@@ -1,0 +1,144 @@
+/* Landmark Hotel front desk — browser-only demo; no live financial or key-card integration. */
+(() => {
+'use strict';
+const HOTEL=branches[0], OLD={page:bookingPage, room:roomAction, newBooking, checkout, state:getUnitState, overlap:otaOverlap};
+const FD={view:'rooms',floor:'all',type:'all',state:'all',query:'',selected:null};
+const states=['Бэлэн','Байрлаж буй','Захиалгатай','Цэвэрлэгээ','Засвартай','Гадаад календарь'];
+const codes=['ready','occupied','reserved','dirty','blocked','external'];
+const fdescs=['Сул, цэвэр','Зочин байрлаж байна','Өнөөдөр захиалгатай','Цэвэрлэгээ хүлээж буй','Ашиглахгүй','Гадаад захиалгын хаалт'];
+const room=n=>unitlist.find(u=>u.branch===HOTEL&&u.name===String(n));
+const rooms=()=>unitlist.filter(u=>u.branch===HOTEL);
+const bookings=()=>db.bookings.filter(b=>b.branch===HOTEL);
+const byId=i=>bookings().find(b=>b.id===i);
+const permitted=()=>canManageBooking(HOTEL);
+const quote=s=>'&quot;'+esc(String(s))+'&quot;';
+const clickable=(label,action,cls='')=>button(label,action,cls);
+const nights=(a,b)=>Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/86400000);
+const block=n=>(db.fdBlocks||[]).find(b=>b.unit===n&&b.end>today());
+const overlap=(unit,a,b,ignore)=>bookings().some(x=>active(x)&&x.id!==ignore&&x.unit===unit&&(x.state==='Байрлаж буй'&&a<=today()||x.start<b&&x.end>a))||otaOverlap(HOTEL,unit,a,b);
+const current=n=>bookings().find(b=>b.unit===n&&b.state==='Байрлаж буй')||bookings().filter(b=>b.unit===n&&b.state==='Баталгаажсан'&&b.end>today()).sort((a,b)=>a.start.localeCompare(b.start))[0];
+const payList=b=>Array.isArray(b.fdPayments)?b.fdPayments:[];
+const paid=b=>b.state==='Гарсан'&&!Array.isArray(b.fdPayments)?Number(b.total):payList(b).reduce((sum,p)=>sum+p.amount,0);
+const balance=b=>b.state==='Цуцалсан'?0:Math.max(0,Number(b.total)-paid(b));
+const rate=b=>Number(b.fdRate)||Math.round(Number(b.total)/Math.max(1,nights(b.start,b.end)));
+const stateBadge=s=>'<span class="fd-tag '+codes[states.indexOf(s)]+'">'+esc(s)+'</span>';
+const fdbtn=(text,method,arg,style='')=>clickable(text,'FrontDesk.'+method+'('+quote(arg)+')',style);
+const setView=v=>{FD.view=v;render()};
+function commit(msg){changed(msg)}
+function updateFilters(k,v){FD[k]=v;render()}
+const qLabel=()=>FD.query.trim().toLowerCase();
+const matches=(u,b)=>!qLabel()||[u?.name,u?.type,b?.name,b?.phone,b?.id].some(x=>String(x||'').toLowerCase().includes(qLabel()));
+const results=()=>rooms().filter(u=>(FD.floor==='all'||String(u.floor)===FD.floor)&&(FD.type==='all'||u.type===FD.type)&&(FD.state==='all'||getUnitState(u)===FD.state)&&matches(u,current(u.name)));
+function listFilter(){
+ const opts=(values,selected)=>values.map(([v,l])=>'<option value="'+esc(v)+'" '+(selected===v?'selected':'')+'>'+esc(l)+'</option>').join('');
+ return '<div class="fd-filter"><label>Давхар<select onchange="FrontDesk.filter(\'floor\',this.value)">'+opts([['all','Бүгд'],...['2','3','4'].map(x=>[x,x+'-р давхар'])],FD.floor)+'</select></label><label>Өрөөний төрөл<select onchange="FrontDesk.filter(\'type\',this.value)">'+opts([['all','Бүгд'],...roomtypes.map(x=>[x,x])],FD.type)+'</select></label><label>Төлөв<select onchange="FrontDesk.filter(\'state\',this.value)">'+opts([['all','Бүгд'],...states.map(x=>[x,x])],FD.state)+'</select></label><label>Хайлт<input id="fdSearch" value="'+esc(FD.query)+'" placeholder="Өрөө №, зочны нэр" onchange="FrontDesk.filter(\'query\',this.value)"></label><button type="button" class="btn" onclick="FrontDesk.reset()">Бүгд</button></div>';
+}
+function card(u){
+ const s=getUnitState(u), b=current(u.name), type=u.type.replace(' Room','');
+ return '<button type="button" aria-label="Өрөө '+esc(u.name)+' · '+esc(s)+'" class="fd-room '+codes[states.indexOf(s)]+'" onclick="FrontDesk.open('+quote(u.name)+')" oncontextmenu="event.preventDefault();FrontDesk.open('+quote(u.name)+')"><div><b>'+esc(u.name)+'</b><span>'+esc(s)+'</span></div><small>'+esc(type)+'</small><em>'+esc(b&&b.state==='Байрлаж буй'?b.name:b&&b.start<=today()?b.name:s==='Засвартай'?block(u.name)?.reason||'Засвар':money(u.price)+'/хоног')+'</em><footer>'+(b&&b.state==='Байрлаж буй'?'Гарах '+esc(b.end.slice(5)):(b&&b.start>today()?'Ирэх '+esc(b.start.slice(5)):'Дэлгэрэнгүй →'))+'</footer></button>';
+}
+function roomRack(){const u=results();return listFilter()+'<p class="fd-sub">'+u.length+' / '+rooms().length+' өрөө • Өрөөн дээр дарж бүх үйлдлийг нээнэ.</p>'+[2,3,4].map(f=>{const group=u.filter(x=>x.floor===f);return group.length?'<div class="fd-floor"><div class="fd-floor-title"><b>'+f+'-р давхар</b><span>'+group.length+' өрөө</span></div><div class="fd-room-grid">'+group.map(card).join('')+'</div></div>':''}).join('')+(u.length?'':'<div class="empty">Тохирох өрөө олдсонгүй.</div>')}
+function ledgerRows(all){
+ const bs=all.filter(b=>matches(room(b.unit),b));
+ return table(['Өрөө','Зочин','Ирэх / гарах','Төлөв','Нийт дүн','Төлсөн','Үлдэгдэл','Үйлдэл'],bs.map(b=>[esc(b.unit),esc(b.name),esc(b.start)+'<br>'+esc(b.end),status(b.state),money(b.total),money(paid(b)),money(balance(b)),fdbtn('Зочны бүртгэл','guest',b.id)]));
+}
+function viewContent(){
+ if(FD.view==='list')return ledgerRows(bookings().filter(active).sort((a,b)=>(a.unit.localeCompare(b.unit,undefined,{numeric:true}))));
+ if(FD.view==='ledger')return ledgerRows(bookings().slice().reverse());
+ if(FD.view==='history')return pmsHistoryPanel(HOTEL);
+ return roomRack();
+}
+function frontPage(){
+ const units=rooms(), bs=bookings(), arrivals=bs.filter(b=>b.state==='Баталгаажсан'&&b.start<=today()&&b.end>today()), departures=bs.filter(b=>b.state==='Байрлаж буй'&&b.end<=today());
+ return '<div class="front-desk">'+heading('Ресепшн · Front desk','LANDMARK HOTEL · '+today()+' · 58 өрөө · Демо өгөгдөл',clickable('+ Шинэ захиалга','FrontDesk.booking()','primary')+clickable('Зургийн цомог','openLandmarkGallery()'))+
+ '<div class="fd-kpis">'+[['Байрлаж буй',units.filter(u=>getUnitState(u)==='Байрлаж буй').length],['Бэлэн өрөө',units.filter(u=>getUnitState(u)==='Бэлэн').length],['Ирэх зочин',arrivals.length],['Гарах зочин',departures.length],['Үлдэгдэл',money(bs.filter(active).reduce((n,b)=>n+balance(b),0))]].map(([l,v])=>'<div><small>'+l+'</small><strong>'+v+'</strong></div>').join('')+'</div>'+
+ '<div class="fd-quick">'+[['Ирэх зочид',arrivals],['Гарах зочид',departures]].map(([l,x])=>'<div><b>'+l+' · '+x.length+'</b>'+(!x.length?'<small>Хүлээгдэж буй ажилгүй</small>':x.map(b=>'<button class="fd-mini" onclick="FrontDesk.guest('+quote(b.id)+')">'+esc(b.unit)+' · '+esc(b.name)+'</button>').join(''))+'</div>').join('')+'</div>'+
+ '<section class="fd-panel"><nav class="fd-tabs" aria-label="Ресепшний харагдац">'+[['rooms','Өрөөний зураглал'],['list','Зочны жагсаалт'],['ledger','Тооцооны бүртгэл'],['history','Үйлдлийн түүх']].map(([v,l])=>'<button aria-pressed="'+(FD.view===v)+'" onclick="FrontDesk.view('+quote(v)+')">'+l+'</button>').join('')+'<button class="fd-export" onclick="FrontDesk.export()">CSV</button></nav>'+
+ (FD.view==='rooms'?'<div class="fd-legend">'+states.map((s,i)=>'<button type="button" class="fd-tag '+codes[i]+'" title="'+fdescs[i]+'" onclick="FrontDesk.filter(\'state\','+quote(s)+')">'+s+' · '+units.filter(u=>getUnitState(u)===s).length+'</button>').join('')+'</div>':FD.view!=='history'?'<div class="fd-filter"><label>Зочин эсвэл өрөө хайх<input value="'+esc(FD.query)+'" onchange="FrontDesk.filter(\'query\',this.value)"></label></div>':'')+viewContent()+'</section><p class="fd-sub">Энэ цонхны бүртгэл зөвхөн демо браузерт хадгалагдана. Тариф, төлбөр, картын эрхийг бодитоор олгохгүй.</p></div>';
+}
+function panel(title,body){
+ $('modalTitle').textContent=title;$('fields').innerHTML=body;$('formError').textContent='';$('modal').hidden=false;
+ const form=$('modalForm');form.onsubmit=e=>e.preventDefault();
+ const submit=form.querySelector('button[type=submit]');if(submit)submit.hidden=true;
+ $('fields').querySelector('button')?.focus();
+}
+const oldModal=modal;modal=function(...args){const s=$('modalForm').querySelector('button[type=submit]');if(s)s.hidden=false;return oldModal(...args)};
+function open(n){
+ if(!permitted())return;const u=room(n);if(!u)return;
+ const s=getUnitState(u),b=current(n),bl=block(n);
+ let html='<div class="fd-modal-meta">'+stateBadge(s)+'<h3>'+esc(u.type)+'</h3><p>'+money(u.price)+' / хоног · Демо тариф</p></div>';
+ if(bl)html+='<p>Хаалт: '+esc(bl.reason)+' · '+esc(bl.start)+' – '+esc(bl.end)+'</p>'+fdbtn('Хаалт цуцлах','unblock',n,'primary');
+ if(b)html+='<div class="fd-modal-summary"><b>'+esc(b.name)+'</b><small>'+esc(b.state)+' · '+esc(b.start)+' → '+esc(b.end)+'</small><strong>'+money(balance(b))+' үлдэгдэл</strong></div>'+fdbtn('Зочны бүртгэл / тооцоо','guest',b.id,'primary');
+ if(s==='Бэлэн')html+='<div class="fd-action-grid">'+fdbtn('Шууд оруулах','walkin',n,'primary')+fdbtn('Захиалга үүсгэх','booking',n)+(!bl?fdbtn('Засварт хаах','block',n):'')+'</div>';
+ else if(s==='Цэвэрлэгээ')html+='<p>Өрөө үйлчилгээний 9 зурагтай баталгаажуулалт хүлээгдэж байна.</p>';
+ if(s==='Гадаад календарь')html+='<p>Гадаад захиалгын хаалттай өрөө. Давхардсан захиалга бүртгэхгүй.</p>';
+ panel('Өрөө '+n,html);
+}
+function guest(i){
+ if(!permitted())return;const b=byId(i);if(!b)return;
+ const p=payList(b);
+ panel('Зочны бүртгэл · Өрөө '+b.unit,'<div class="fd-modal-meta">'+status(b.state)+'<h3>'+esc(b.name)+'</h3><p>'+esc(b.start)+' → '+esc(b.end)+' · '+nights(b.start,b.end)+' хоног</p>'+(b.phone?'<p>Утас: '+esc(b.phone)+'</p>':'')+'</div><div class="fd-money"><div><small>Нийт төлбөр</small><b>'+money(b.total)+'</b></div><div><small>Төлсөн</small><b>'+money(paid(b))+'</b></div><div><small>Үлдэгдэл</small><b>'+money(balance(b))+'</b></div></div>'+
+ '<div class="fd-action-grid">'+(active(b)?fdbtn('Мэдээлэл засах','edit',i)+fdbtn('Хугацаа өөрчлөх','duration',i)+fdbtn('Өрөө солих','move',i)+(balance(b)>0?fdbtn('Төлбөр бүртгэх','pay',i,'primary'):'')+(b.state==='Баталгаажсан'?fdbtn('Зочин оруулах','checkin',i,'primary')+fdbtn('Цуцлах','cancel',i,'danger'):fdbtn('Зочин гаргах','checkout',i,'primary')):'')+fdbtn('Тооцооны хуудас','folio',i)+'</div><h3>Төлбөрийн түүх</h3>'+(p.length?table(['Огноо','Арга','Дүн'],p.map(x=>[esc(x.date),esc(x.method),money(x.amount)])):'<p class="subtle">Шинэ төлбөр бүртгэгдээгүй.</p>')+'<p class="subtle">Туршилтын тооцоо · Бодит гүйлгээ, eBarimt биш.</p>');
+}
+function booking(n,walkin=false){
+ if(!permitted())return;const pre=room(n)||rooms().find(u=>getUnitState(u)==='Бэлэн')||rooms()[0];
+ modal(walkin?'Шууд зочин оруулах · Демо':'Шинэ захиалга · Демо',[field('name','Зочны нэр'),field('phone','Утас (заавал биш)'),field('unit','Өрөө','select',pre.name,rooms().map(x=>x.name)),field('start','Ирэх огноо','date',today()),field('end','Гарах огноо','date',dayadd(today(),1))],f=>{
+  if(!permitted())throw Error('Ресепшний эрх дууссан.');
+  let u=room(f.unit),num=nights(f.start,f.end);
+  if(!f.name.trim()||!u||!validOTADate(f.start)||!validOTADate(f.end)||f.start<today()||num<1||num>365||walkin&&f.start!==today())throw Error('Нэр, өрөө болон огноог шалгана уу.');
+  if(overlap(u.name,f.start,f.end))throw Error('Сонгосон хугацаанд өрөө захиалгатай эсвэл хаалттай.');
+  if(walkin&&getUnitState(u)!=='Бэлэн')throw Error('Зөвхөн бэлэн, цэвэр өрөөнд зочин оруулна.');
+  const b={id:id(),name:f.name.trim().slice(0,100),phone:f.phone.trim().slice(0,40),branch:HOTEL,unit:u.name,start:f.start,end:f.end,state:walkin?'Байрлаж буй':'Баталгаажсан',total:u.price*num,fdRate:u.price,fdPayments:[]};
+  db.bookings.push(b);pmsEvent(walkin?'Зочин шууд оруулсан':'Захиалга үүсгэсэн',HOTEL,u.name,b.id);commit('Демо бүртгэл хадгалагдлаа.');
+ });$('f_phone').required=false;
+ const preview=document.createElement('p');preview.className='fd-estimate';$('fields').append(preview);const calc=()=>{let u=room($('f_unit').value),n=nights($('f_start').value,$('f_end').value);preview.textContent=u&&n>0?n+' хоног × '+money(u.price)+' = '+money(u.price*n):'Огноог шалгана уу.'};
+ ['f_unit','f_start','f_end'].forEach(x=>$(x).addEventListener('change',calc));calc();
+}
+function edit(i){const b=byId(i);if(!b||!active(b)||!permitted())return;
+ modal('Зочны мэдээлэл',[field('name','Зочны нэр','text',b.name),field('phone','Утас (заавал биш)','text',b.phone||'')],f=>{if(!active(b)||!permitted()||!f.name.trim())throw Error('Зочны нэр шаардлагатай.');b.name=f.name.trim().slice(0,100);b.phone=f.phone.trim().slice(0,40);pmsEvent('Зочны мэдээлэл зассан',HOTEL,b.unit,b.id);commit('Мэдээллийг хадгаллаа.')});$('f_phone').required=false;
+}
+function duration(i){const b=byId(i);if(!b||!active(b)||!permitted())return;
+ modal('Байрлах хугацаа өөрчлөх',[field('end','Гарах шинэ огноо','date',b.end)],f=>{let n=nights(b.start,f.end),delta=nights(b.end,f.end),total=b.total+delta*rate(b);
+ if(!active(b)||!permitted()||!validOTADate(f.end)||n<1||n>365||f.end<=today()||overlap(b.unit,b.start,f.end,b.id))throw Error('Хугацаа боломжгүй, эсвэл өөр захиалгатай давхцсан.');
+ if(total<paid(b))throw Error('Төлсөн дүнгээс бага болох тул тооцоог эхлээд шийдвэрлэнэ үү.');
+ b.fdRate=rate(b);b.end=f.end;b.total=total;pmsEvent('Байрлах хугацаа өөрчилсөн',HOTEL,b.unit,b.id);commit('Хугацаа болон төлбөр шинэчлэгдлээ.');
+ });
+}
+function move(i){const b=byId(i);if(!b||!active(b)||!permitted())return;let start=b.state==='Байрлаж буй'?today():b.start;
+ const choices=rooms().filter(u=>u.name!==b.unit&&!overlap(u.name,start,b.end,b.id)&&!db.cleaning.includes(u.name));if(!choices.length)return toast('Солих боломжтой өрөө алга.');
+ modal('Өрөө солих · '+b.unit,[field('unit','Шинэ өрөө','select',choices[0].name,choices.map(u=>u.name)),field('mode','Тариф','select','Хуучин тарифаар',['Хуучин тарифаар','Шинэ тарифаар'])],f=>{
+ const u=room(f.unit),old=b.unit;if(!permitted()||!active(b)||!u||u.name===old||db.cleaning.includes(u.name)||overlap(u.name,start,b.end,b.id))throw Error('Өрөө боломжгүй.');
+ const prev=rate(b),next=f.mode==='Шинэ тарифаар'?u.price:prev,remaining=Math.max(0,nights(start,b.end)),total=b.total+remaining*(next-prev);
+ if(total<paid(b))throw Error('Төлсөн дүнгээс бага болох тул тооцоог шийдвэрлэнэ үү.');
+ b.fdRate=next;b.total=total;b.unit=u.name;
+ if(b.state==='Байрлаж буй'){if(!db.cleaning.includes(old))db.cleaning.push(old);db.housekeeping[old]={state:'waiting'};}
+ pmsEvent('Өрөө шилжүүлсэн '+old+' → '+u.name,HOTEL,u.name,b.id);commit('Өрөө солигдлоо.');
+ });
+}
+function payment(i){const b=byId(i);if(!b||!active(b)||!permitted()||!balance(b))return;
+ modal('Демо төлбөр · '+b.unit,[field('amount','Төлөх дүн ₮','number',balance(b)),field('method','Төлбөрийн арга','select','Бэлэн',['Бэлэн','Карт','Данс','QPay (демо)'])],f=>{
+ const amount=Number(f.amount);if(!permitted()||!active(b)||!Number.isSafeInteger(amount)||amount<=0||amount>balance(b))throw Error('Төлбөр үлдэгдлээс их эсвэл буруу байна.');
+ b.fdPayments??=[];const entry={id:id(),amount,method:f.method,date:today(),at:new Date().toISOString(),by:roleProfiles[demoRole].user};b.fdPayments.push(entry);db.sales.push({id:entry.id,branch:HOTEL,desc:b.name+' · '+b.unit+' · '+f.method,amount,type:'Орлого',date:today()});pmsEvent('Демо төлбөр '+money(amount),HOTEL,b.unit,b.id);commit('Төлбөрийн бүртгэл хадгалагдлаа. Бодит гүйлгээ хийгдээгүй.');
+ });
+}
+function checkoutHotel(i){const b=byId(i);if(!b||!permitted()||b.state!=='Байрлаж буй')return;if(balance(b)>0){toast('Үлдэгдэл '+money(balance(b))+' төлбөрийг эхлээд бүртгэнэ үү.');return;}
+ if(!confirm('Зочныг гаргаж, өрөөг цэвэрлэгээнд шилжүүлэх үү?'))return;
+ b.state='Гарсан';if(!db.cleaning.includes(b.unit))db.cleaning.push(b.unit);db.housekeeping[b.unit]={state:'waiting'};pmsEvent('Зочин гаргасан · Цэвэрлэгээнд шилжсэн',HOTEL,b.unit,b.id);closeModal();commit('Зочин гарлаа. Өрөө цэвэрлэгээнд шилжлээ.');
+}
+function cancel(i){const b=byId(i);if(!b||!active(b)||!permitted()||b.state!=='Баталгаажсан')return;if(paid(b)>0)return toast('Урьдчилгаа төлбөрийг шийдвэрлэсний дараа цуцална.');if(confirm('Демо захиалгыг цуцлах уу?')){b.state='Цуцалсан';pmsEvent('Захиалга цуцалсан',HOTEL,b.unit,b.id);closeModal();commit('Захиалга цуцлагдлаа.')}}
+function blockRoom(n){const u=room(n);if(!u||!permitted()||getUnitState(u)!=='Бэлэн')return;
+ modal('Өрөө засварт хаах · '+n,[field('reason','Шалтгаан'),field('end','Хаалт дуусах огноо','date',dayadd(today(),1))],f=>{if(!permitted()||!f.reason.trim()||!validOTADate(f.end)||f.end<=today()||overlap(n,today(),f.end)||getUnitState(u)!=='Бэлэн')throw Error('Өрөө хаах боломжгүй. Захиалга, огноог шалгана уу.');db.fdBlocks??=[];db.fdBlocks.push({unit:n,start:today(),end:f.end,reason:f.reason.trim().slice(0,120)});pmsEvent('Өрөө засварт хаасан',HOTEL,n);commit('Өрөө засварт хаагдлаа.')});
+}
+function unblock(n){if(!permitted()||!block(n))return;if(confirm('Засварын хаалтыг цуцлах уу?')){db.fdBlocks=db.fdBlocks.filter(x=>x.unit!==n);pmsEvent('Засварын хаалт цуцалсан',HOTEL,n);closeModal();commit('Хаалт цуцлагдлаа.')}}
+function folio(i){const b=byId(i);if(!b||!permitted())return;panel('Тооцооны хуудас · Демо','<div class="fd-folio"><h2>LANDMARK HOTEL</h2><p>ДЕМО · eBarimt биш</p><p>Өрөө '+esc(b.unit)+' · '+esc(b.name)+'</p><p>'+esc(b.start)+' — '+esc(b.end)+'</p><hr><p>Нийт: <b>'+money(b.total)+'</b></p><p>Төлсөн: <b>'+money(paid(b))+'</b></p><p>Үлдэгдэл: <b>'+money(balance(b))+'</b></p></div>'+clickable('Хэвлэх','window.print()','primary'))}
+function exportLedger(){if(!permitted())return;if(FD.view==='rooms')return exportRooms(HOTEL);const safe=v=>{let s=String(v??'');if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};let rows=[['Өрөө','Зочин','Ирэх','Гарах','Төлөв','Нийт','Төлсөн','Үлдэгдэл'],...bookings().map(b=>[b.unit,b.name,b.start,b.end,b.state,b.total,paid(b),balance(b)])];if(FD.view==='history')rows=[['Огноо','Ажилтан','Өрөө','Үйлдэл'],...(db.pmsHistory||[]).filter(x=>x.branch===HOTEL).map(x=>[x.at,x.actor,x.unit,x.action])];otaDownload('landmark-frontdesk-DEMO.csv','\uFEFF'+rows.map(r=>r.map(safe).join(',')).join('\r\n'),'text/csv;charset=utf-8')}
+otaOverlap=function(branch,unit,start,end){return OLD.overlap(branch,unit,start,end)||branch===HOTEL&&(db.fdBlocks||[]).some(x=>x.unit===unit&&x.start<end&&x.end>start)};
+getUnitState=function(u){return u?.branch===HOTEL&&block(u.name)?'Засвартай':OLD.state(u)};
+if(!roomStates.includes('Засвартай')){roomStates.push('Засвартай');roomStateColors.push('#8c5960');roomStateClass.push('external');roomLabels.push('Засвартай')}
+bookingPage=function(branch){return branch===HOTEL?frontPage():OLD.page(branch)};
+roomAction=function(branch,n){return branch===HOTEL?open(n):OLD.room(branch,n)};
+newBooking=function(branch,n){return branch===HOTEL?booking(n):OLD.newBooking(branch,n)};
+checkout=function(i){return byId(i)?checkoutHotel(i):OLD.checkout(i)};
+const prevCancel=cancelBooking;cancelBooking=function(i){return byId(i)?cancel(i):prevCancel(i)};
+window.FrontDesk={open,guest,booking,walkin:n=>booking(n,true),edit,duration,move,pay:payment,checkout:checkoutHotel,cancel,block:blockRoom,unblock,folio,view:setView,filter:updateFilters,reset:()=>{Object.assign(FD,{floor:'all',type:'all',state:'all',query:''});render()},checkin:i=>{checkin(i);closeModal()},export:exportLedger};
+})();
