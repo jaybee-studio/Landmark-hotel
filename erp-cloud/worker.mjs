@@ -68,6 +68,13 @@ const audit=(db,p,b,operation,id)=>statement(db,'INSERT INTO erp_audit(id,actor_
 const getOne=async(db,table,id,b)=>{ // table only from fixed server-side callers
  const x=await one(db,'SELECT * FROM '+table+' WHERE id=? AND branch_id=?',id,b);if(!x)fail(404,'Record not found');return x;
 };
+const posRead={
+ menu:'SELECT id,name,category,price,active FROM erp_pos_menu WHERE branch_id=? ORDER BY category,name LIMIT 500',
+ tables:'SELECT id,number,seats FROM erp_pos_tables WHERE branch_id=? ORDER BY number LIMIT 500',
+ shifts:'SELECT id,cashier_id,opening,counted,opened_at,closed_at FROM erp_pos_shifts WHERE branch_id=? ORDER BY opened_at DESC LIMIT 500',
+ lines:'SELECT id,order_id,menu_id,name_snapshot,quantity,unit_price,status FROM erp_pos_lines WHERE branch_id=? LIMIT 500',
+ settlements:'SELECT id,order_id,shift_id,method,amount,tender,created_at FROM erp_pos_payments WHERE branch_id=? ORDER BY created_at DESC LIMIT 500'
+};
 const listSql={
  rooms:'SELECT id,number,unit_type,floor,daily_rate,active FROM erp_units WHERE branch_id=? ORDER BY number LIMIT 500',
  bookings:'SELECT id,unit_id,guest_name,guest_phone,arrival,departure,status,total,nightly_rate,version FROM erp_bookings WHERE branch_id=? ORDER BY arrival DESC LIMIT 500',
@@ -81,6 +88,8 @@ const listSql={
  finance:'SELECT id,description,kind,amount,created_at FROM erp_finance WHERE branch_id=? ORDER BY created_at DESC LIMIT 500'
 };
 async function read(db,p,branch,module){
+ if(typeof module!=='string')fail(400,'Module required');
+ if(module.startsWith('pos:')){scope(p,'pos',branch);const view=module.slice(4);if(!posRead[view])fail(400,'Unknown POS view');return all(db,posRead[view],branch)}
  scope(p,module,branch);
  if(module==='attendance'){
   return p.role==='manager'?all(db,'SELECT id,staff_id,kind,created_at,distance_m,accuracy_m FROM erp_attendance WHERE branch_id=? ORDER BY created_at DESC LIMIT 500',branch):all(db,'SELECT id,kind,created_at,distance_m,accuracy_m FROM erp_attendance WHERE branch_id=? AND actor_id=? ORDER BY created_at DESC LIMIT 100',branch,p.id);
@@ -144,6 +153,10 @@ async function write(db,p,b,d){
   fail(503,'Private photo upload service is not configured');
  }else if(a==='calendar-block'){
   act('channels');ids(d,'unit_id');dates(d);if(!['maintenance','booking','agoda','expedia','other'].includes(d.source))fail(400,'Invalid source');await db.batch([statement(db,'INSERT INTO erp_calendar_blocks(id,branch_id,unit_id,source,reference,arrival,departure,created_by) VALUES(?,?,?,?,?,?,?,?)',id,b,d.unit_id,d.source,name(d,'reference'),d.arrival,d.departure,p.id),audit(db,p,b,a,id)]);
+ }else if(a==='pos-menu-create'){
+  if(p.role!=='manager')fail(403,'Manager only');act('pos');await db.batch([statement(db,'INSERT INTO erp_pos_menu(id,branch_id,name,category,price) VALUES(?,?,?,?,?)',id,b,name(d,'name'),name(d,'category',1,50),amount(d,'price')),audit(db,p,b,a,id)]);
+ }else if(a==='pos-table-create'){
+  if(p.role!=='manager')fail(403,'Manager only');act('pos');if(!Number.isInteger(d.seats)||d.seats<1||d.seats>50)fail(400,'Invalid seats');await db.batch([statement(db,'INSERT INTO erp_pos_tables(id,branch_id,number,seats) VALUES(?,?,?,?)',id,b,name(d,'number',1,20),d.seats),audit(db,p,b,a,id)]);
  }else if(a==='pos-shift-open'){
   act('pos');await db.batch([statement(db,'INSERT INTO erp_pos_shifts(id,branch_id,cashier_id,opening) VALUES(?,?,?,?)',id,b,p.id,amount(d,'opening')),audit(db,p,b,a,id)]);
  }else if(a==='pos-order-create'){
