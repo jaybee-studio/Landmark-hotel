@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import fs from 'node:fs';
+import worker from './worker.mjs';
+const sqlite=new DatabaseSync(':memory:');sqlite.exec(fs.readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+const DB={prepare(sql){return {bind(...params){const stmt=sqlite.prepare(sql);return {async all(){return {results:stmt.all(...params)}},async first(){return stmt.get(...params)},async run(){const r=stmt.run(...params);return {meta:{changes:Number(r.changes)}}}}}}}};
+const env={DB,POS_TOKEN:'a'.repeat(64),TABLE_MASTER:'b'.repeat(64)};
+const origin='https://jaybee-studio.github.io';
+async function call(p,token,from=origin){const r=await worker.fetch(new Request('https://test.example/api/service',{method:'POST',headers:{'Content-Type':'application/json',Origin:from,...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(p)}),env);return [r.status,await r.json()]}
+const staff=env.POS_TOKEN;
+const [st,tables]=await call({action:'staff-tables'},staff);assert.equal(st,200);assert.equal(tables.tables.length,12);
+const a=tables.tables[0].token,b=tables.tables[1].token;assert.notEqual(a,b);
+assert.equal((await call({action:'staff-list'}))[0],401);
+assert.equal((await call({action:'staff-tables'}))[0],401);
+assert.equal((await call({action:'guest-request',table:2,tableToken:a,kind:'waiter'}))[0],401);
+assert.equal((await call({action:'guest-request',table:1,tableToken:a,kind:'waiter'},null,'https://attacker.example'))[0],403);
+let [,data]=await call({action:'guest-request',table:1,tableToken:a,kind:'waiter'});
+assert.equal(data.requests.length,1);let id=data.requests[0].id;
+assert.equal((await call({action:'guest-request',table:1,tableToken:a,kind:'waiter'}))[1].requests.length,1);
+assert.equal((await call({action:'guest-list',table:2,tableToken:b}))[1].requests.length,0);
+assert.equal((await call({action:'staff-list'},staff))[1].requests.length,1);
+assert.equal((await call({action:'staff-update',id,status:'completed'}))[0],401);
+assert.equal((await call({action:'staff-update',id,status:'acknowledged'},staff))[0],200);
+assert.equal((await call({action:'guest-list',table:1,tableToken:a}))[1].requests[0].status,'acknowledged');
+assert.equal((await call({action:'staff-update',id,status:'completed'},staff))[0],200);
+assert.equal((await call({action:'guest-request',table:1,tableToken:a,kind:'waiter'}))[1].requests[0].status,'completed');
+assert.equal((await call({action:'guest-request',table:1,tableToken:a,kind:'bill'}))[1].requests.filter(r=>r.status==='pending').length,1);
+console.log('PASS: auth, per-table isolation, CORS, duplicate suppression, transitions, guest status, cooldown, bill');
