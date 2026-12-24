@@ -85,3 +85,10 @@
 }
 
 #modal.fd-drawer:not([hidden]){display:flex}
+
+.fd-report-nav{display:flex;align-items:center;gap:4px;overflow:auto;border-bottom:1px solid #dce4eb;margin:0 0 12px}
+.fd-report-nav button{white-space:nowrap;border:0;background:transparent;color:#63788b;padding:10px 12px;border-bottom:3px solid transparent;font-size:12px;font-weight:650}
+.fd-report-nav button[aria-pressed=true]{color:#1b5276;border-color:#2c638b;font-weight:750}
+.fd-report[data-report-view]:not([data-report-view=summary])>.fd-report-kpis,.fd-report[data-report-view]:not([data-report-view=summary])>.fd-report-two,.fd-report[data-report-view]:not([data-report-view=transactions])>.fd-report-transactions,.fd-report[data-report-view]:not([data-report-view=balances])>.fd-report-balances,.fd-report[data-report-view]:not([data-report-view=saved])>.fd-report-saved{display:none}
+#modal.fd-drawer .dialog:has(.fd-report-print){width:min(960px,100%);max-width:960px}
+@media(max-width:700px){.fd-report-nav button{padding:8px;font-size:11px}}

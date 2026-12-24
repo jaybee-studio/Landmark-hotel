@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const HOTEL=branches[0], OLD={page:bookingPage, room:roomAction, newBooking, checkout, state:getUnitState, overlap:otaOverlap};
-const FD={view:'rooms',floor:'all',type:'all',state:'all',query:'',selected:null,reportStart:today(),reportEnd:today()};
+const FD={view:'rooms',floor:'all',type:'all',state:'all',query:'',selected:null,reportStart:today(),reportEnd:today(),reportView:'summary'};
 const states=['Бэлэн','Байрлаж буй','Захиалгатай','Цэвэрлэгээ','Засвартай','Гадаад календарь'];
 const codes=['ready','occupied','reserved','dirty','blocked','external'];
 const fdescs=['Сул, цэвэр','Зочин байрлаж байна','Өнөөдөр захиалгатай','Цэвэрлэгээ хүлээж буй','Ашиглахгүй','Гадаад захиалгын хаалт'];
@@ -150,7 +150,7 @@ function panel(title,body,wide=false){
  $('modalTitle').textContent=title;$('fields').innerHTML=body;$('formError').textContent='';$('modal').hidden=false;
  const form=$('modalForm');form.onsubmit=e=>e.preventDefault();
  const submit=form.querySelector('button[type=submit]');if(submit)submit.hidden=true;
- $('fields').querySelector('button')?.focus();
+ if(wide){const d=$('modal').querySelector?.('.dialog');if(d)d.scrollTop=0;d?.querySelector('.dialoghead button')?.focus({preventScroll:true});}else $('fields').querySelector('button')?.focus();
 }
 const oldModal=modal;modal=function(...args){$('modal').classList?.remove('fd-drawer');const s=$('modalForm').querySelector('button[type=submit]');if(s)s.hidden=false;return oldModal(...args)};
 function open(n){
@@ -264,17 +264,17 @@ function reportContent(r,showBalances=true){
  const stateText=Object.entries(r.unitStates).map(([k,v])=>'<span>'+esc(k)+' <b>'+v+'</b></span>').join('');
  return '<div class="fd-report-kpis">'+[['Хүлээн авсан төлбөр',r.paidTotal,'Сонгосон хугацаа'],['Буудлын төлбөр',r.paidTotal-r.restaurantPaid,'Хүлээн авсан дүнгээс'],['Рестораны төлбөр',r.restaurantPaid,'Өрөөнд бичсэнээс төлсөн'],['Нэмэлт үйлчилгээ',r.serviceNet,'Бичилт − буцаалт']].map(([l,v,n])=>'<article><small>'+l+'</small><strong>'+money(v)+'</strong><span>'+n+'</span></article>').join('')+'</div>'+
  '<div class="fd-report-two"><section><h3>Төлбөрийн хэлбэр</h3>'+moneyRows(r.byMethod)+'</section><section><h3>Үйлчилгээний бичилт</h3>'+moneyRows(Object.fromEntries(Object.entries(r.byCategory).map(([k,v])=>[categoryNames[k],v])))+'</section></div>'+
- '<section class="fd-report-section"><h3>Хүлээн авсан төлбөрийн гүйлгээ</h3>'+ (r.payments.length?table(['Огноо','Өрөө','Төлбөрийн арга','Нийт','Ресторан'],r.payments.map(x=>[esc(x.date),esc(x.room),esc(x.method),money(x.amount),money(x.restaurant)])):'<p class="fd-muted">Сонгосон хугацаанд шинэ төлбөр бүртгэгдээгүй.</p>')+'</section>'+
- '<section class="fd-report-section"><h3>Нэмэлт үйлчилгээний гүйлгээ</h3>'+ (r.movements.length?table(['Огноо','Өрөө','Төрөл','Үйлчилгээ','Дүн'],r.movements.map(x=>[esc(x.date),esc(x.room),esc(categoryNames[x.category]),esc(x.name),money(x.amount)])):'<p class="fd-muted">Сонгосон хугацаанд нэмэлт үйлчилгээний бичилт байхгүй.</p>')+'</section>'+
- (showBalances?'<section class="fd-report-section"><div class="fd-detail-title"><h3>Өрөөний одоогийн үлдэгдэл</h3><strong>'+money(r.balanceTotal)+'</strong></div><p class="fd-muted">Тайлан хадгалсан үеийн төлөв. Сонгосон огнооны орлого биш.</p><div class="fd-report-states">'+stateText+'</div>'+table(['Өрөө','Төлөв','Өрөөний үнэ','Нэмэлт','Хөнгөлөлт','Нийт','Төлсөн','Үлдэгдэл'],r.balances.map(x=>[esc(x.room),esc(x.state),money(x.roomTotal),money(x.extra),money(x.discount),money(x.total),money(x.paid),money(x.balance)]))+'</section>':'');
+ '<section class="fd-report-section fd-report-transactions"><h3>Хүлээн авсан төлбөрийн гүйлгээ</h3>'+ (r.payments.length?table(['Огноо','Өрөө','Төлбөрийн арга','Нийт','Ресторан'],r.payments.map(x=>[esc(x.date),esc(x.room),esc(x.method),money(x.amount),money(x.restaurant)])):'<p class="fd-muted">Сонгосон хугацаанд шинэ төлбөр бүртгэгдээгүй.</p>')+'</section>'+
+ '<section class="fd-report-section fd-report-transactions"><h3>Нэмэлт үйлчилгээний гүйлгээ</h3>'+ (r.movements.length?table(['Огноо','Өрөө','Төрөл','Үйлчилгээ','Дүн'],r.movements.map(x=>[esc(x.date),esc(x.room),esc(categoryNames[x.category]),esc(x.name),money(x.amount)])):'<p class="fd-muted">Сонгосон хугацаанд нэмэлт үйлчилгээний бичилт байхгүй.</p>')+'</section>'+
+ (showBalances?'<section class="fd-report-section fd-report-balances"><div class="fd-detail-title"><h3>Өрөөний одоогийн үлдэгдэл</h3><strong>'+money(r.balanceTotal)+'</strong></div><p class="fd-muted">Тайлан хадгалсан үеийн төлөв. Сонгосон огнооны орлого биш.</p><div class="fd-report-states">'+stateText+'</div>'+table(['Өрөө','Төлөв','Өрөөний үнэ','Нэмэлт','Хөнгөлөлт','Нийт','Төлсөн','Үлдэгдэл'],r.balances.map(x=>[esc(x.room),esc(x.state),money(x.roomTotal),money(x.extra),money(x.discount),money(x.total),money(x.paid),money(x.balance)]))+'</section>':'');
 }
 function reportPage(){
  let r;try{r=reportSnapshot()}catch(e){return '<p class="fd-muted">'+esc(e.message)+'</p>'}
  const history=(db.fdReports||[]).slice().reverse();
- return '<div class="fd-report"><div class="fd-report-header"><div><div class="fd-eyebrow">FRONT OFFICE / FINANCIAL CONTROL</div><h2>Ресепшний тайлан</h2><p>Төлбөр, үйлчилгээний гүйлгээ, үлдэгдлийн нэгдсэн дүн</p></div><div class="fd-report-actions">'+clickable('CSV татах','FrontDesk.reportDownload()')+clickable('Хэвлэх / PDF','FrontDesk.reportPrint()')+clickable('Тайлан хадгалах','FrontDesk.reportSave()','primary')+'</div></div>'+
+ return '<div class="fd-report" data-report-view="'+esc(FD.reportView)+'"><div class="fd-report-header"><div><div class="fd-eyebrow">FRONT OFFICE / FINANCIAL CONTROL</div><h2>Ресепшний тайлан</h2><p>Төлбөр, үйлчилгээний гүйлгээ, үлдэгдлийн нэгдсэн дүн</p></div><div class="fd-report-actions">'+clickable('CSV татах','FrontDesk.reportDownload()')+clickable('Хэвлэх / PDF','FrontDesk.reportPrint()')+clickable('Тайлан хадгалах','FrontDesk.reportSave()','primary')+'</div></div>'+
  '<div class="fd-filter fd-report-filter"><label>Эхлэх огноо<input type="date" id="fdReportFrom" value="'+esc(r.start)+'" aria-label="Тайлан эхлэх огноо"></label><label>Дуусах огноо<input type="date" id="fdReportTo" value="'+esc(r.end)+'" aria-label="Тайлан дуусах огноо"></label><button class="btn primary" onclick="FrontDesk.reportApply()">Харах</button><button class="btn" onclick="FrontDesk.reportToday()">Өнөөдөр</button></div>'+
- '<div class="fd-report-note">Демо төлбөрийн бүртгэл · Үйлчилгээний бичилт нь хүлээн авсан мөнгө биш.</div>'+reportContent(r)+
- '<section class="fd-report-section"><div class="fd-detail-title"><h3>Хадгалсан тайлангууд</h3><small>'+history.length+' тайлан</small></div>'+(history.length?table(['Хугацаа','Хадгалсан','Хүлээн авсан төлбөр','Үлдэгдэл','Үйлдэл'],history.map(x=>[esc(x.start)+' → '+esc(x.end),esc(new Date(x.createdAt).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'})),money(x.paidTotal),money(x.balanceTotal),fdbtn('Нээх','savedReport',x.id)+fdbtn('CSV','savedCSV',x.id)])):'<p class="fd-muted">Тайлан хадгалах товчоор одоогийн үр дүнг хадгална.</p>')+'</section></div>';
+ '<div class="fd-report-note">Демо төлбөрийн бүртгэл · Үйлчилгээний бичилт нь хүлээн авсан мөнгө биш.</div><nav class="fd-report-nav" aria-label="Тайлангийн харагдац">'+[['summary','Хураангуй'],['transactions','Гүйлгээ'],['balances','Өрөөний үлдэгдэл'],['saved','Хадгалсан ('+history.length+')']].map(([k,label])=>'<button type="button" aria-pressed="'+(k===FD.reportView)+'" onclick="FrontDesk.reportView('+quote(k)+')">'+label+'</button>').join('')+'</nav>'+reportContent(r)+
+ '<section class="fd-report-section fd-report-saved"><div class="fd-detail-title"><h3>Хадгалсан тайлангууд</h3><small>'+history.length+' тайлан</small></div>'+(history.length?table(['Хугацаа','Хадгалсан','Хүлээн авсан төлбөр','Үлдэгдэл','Үйлдэл'],history.map(x=>[esc(x.start)+' → '+esc(x.end),esc(new Date(x.createdAt).toLocaleString('mn-MN',{timeZone:'Asia/Ulaanbaatar'})),money(x.paidTotal),money(x.balanceTotal),fdbtn('Нээх','savedReport',x.id)+fdbtn('CSV','savedCSV',x.id)])):'<p class="fd-muted">Тайлан хадгалах товчоор одоогийн үр дүнг хадгална.</p>')+'</section></div>';
 }
 function reportApply(){
  const a=$('fdReportFrom').value,b=$('fdReportTo').value;
@@ -286,7 +286,7 @@ function reportSave(){
  try{
   const r=reportSnapshot(),saved={...r,id:id(),savedBy:actor()};const next={...db,fdReports:[...(db.fdReports||[]),saved]};
   if(next.fdReports.length>100)throw Error('100 тайлан хадгалсан. CSV-ээр татаж авна уу.');
-  localStorage.setItem(key,JSON.stringify(next));db=next;render();toast('Тайлангийн дүн хадгалагдлаа.');
+  localStorage.setItem(key,JSON.stringify(next));db=next;FD.reportView='saved';render();toast('Тайлангийн дүн хадгалагдлаа.');
  }catch(e){toast('Тайлан хадгалагдсангүй: '+e.message)}
 }
 const savedReportById=i=>(db.fdReports||[]).find(r=>r.id===i);
@@ -309,5 +309,5 @@ roomAction=function(branch,n){return branch===HOTEL?open(n):OLD.room(branch,n)};
 newBooking=function(branch,n){return branch===HOTEL?booking(n):OLD.newBooking(branch,n)};
 checkout=function(i){return byId(i)?checkoutHotel(i):OLD.checkout(i)};
 const prevCancel=cancelBooking;cancelBooking=function(i){return byId(i)?cancel(i):prevCancel(i)};
-window.FrontDesk={guestTab:s=>{const [i,t]=s.split('|');guest(i,t)},guestPayment:i=>guest(i,'payment'),reportApply,reportToday,reportSave,reportPrint:()=>reportPrint(),savedReport,savedCSV:i=>reportCSV(savedReportById(i)),reportDownload:()=>reportCSV(reportSnapshot()),printReport:()=>{document.body.classList.add('printing-fd-report');try{window.print()}finally{document.body.classList.remove('printing-fd-report')}},printFolio:()=>{document.body.classList.add('printing-folio');try{window.print()}finally{document.body.classList.remove('printing-folio')}},minibar:i=>charge(i,'minibar'),laundry:i=>charge(i,'laundry'),restaurantCharge:i=>charge(i,'restaurant'),service:i=>charge(i,'service'),voidCharge,discount,chargeRoomPOS,open,guest,booking,walkin:n=>booking(n,true),edit,duration,move,pay:payment,checkout:checkoutHotel,cancel,block:blockRoom,unblock,folio,view:setView,filter:updateFilters,reset:()=>{Object.assign(FD,{floor:'all',type:'all',state:'all',query:''});render()},checkin:i=>{checkin(i);closeModal()},export:exportLedger};
+window.FrontDesk={reportView:v=>{if(['summary','transactions','balances','saved'].includes(v)){FD.reportView=v;render()}},guestTab:s=>{const [i,t]=s.split('|');guest(i,t)},guestPayment:i=>guest(i,'payment'),reportApply,reportToday,reportSave,reportPrint:()=>reportPrint(),savedReport,savedCSV:i=>reportCSV(savedReportById(i)),reportDownload:()=>reportCSV(reportSnapshot()),printReport:()=>{document.body.classList.add('printing-fd-report');try{window.print()}finally{document.body.classList.remove('printing-fd-report')}},printFolio:()=>{document.body.classList.add('printing-folio');try{window.print()}finally{document.body.classList.remove('printing-folio')}},minibar:i=>charge(i,'minibar'),laundry:i=>charge(i,'laundry'),restaurantCharge:i=>charge(i,'restaurant'),service:i=>charge(i,'service'),voidCharge,discount,chargeRoomPOS,open,guest,booking,walkin:n=>booking(n,true),edit,duration,move,pay:payment,checkout:checkoutHotel,cancel,block:blockRoom,unblock,folio,view:setView,filter:updateFilters,reset:()=>{Object.assign(FD,{floor:'all',type:'all',state:'all',query:''});render()},checkin:i=>{checkin(i);closeModal()},export:exportLedger};
 })();
