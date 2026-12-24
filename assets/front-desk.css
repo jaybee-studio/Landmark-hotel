@@ -136,3 +136,10 @@
 .fd-report[data-report-view]:not([data-report-view=summary])>.fd-report-daily{display:none}
 .fd-report-kpis article{border-radius:9px;padding:15px 12px}.fd-report-kpis article:first-child{background:#edf5fa;border-color:#d3e4ef}
 .fd-report-section,.fd-report-two section{border-radius:9px;padding:13px}.fd-report-two h3,.fd-report-section h3{color:#314e63}
+/* Keep date navigation compact on desktop; global form input widths otherwise wrap the toolbar. */
+.front-desk .fd-cal-tools{align-items:center}
+.front-desk .fd-cal-actions{flex:0 1 auto;justify-content:flex-end}
+.front-desk .fd-cal-actions input[type=date]{width:142px;flex:0 0 142px}
+.front-desk .fd-cal-actions select{width:auto;min-width:80px;flex:0 0 auto}
+.front-desk .fd-cal-actions .btn{width:auto;flex:0 0 auto;margin:0;min-width:32px}
+@media(max-width:700px){.front-desk .fd-cal-actions{justify-content:flex-start}.front-desk .fd-cal-actions input[type=date]{width:128px;flex-basis:128px}}
