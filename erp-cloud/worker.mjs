@@ -1,3 +1,4 @@
+import {guestDocumentRoute,purgeExpiredGuestDocuments} from './guest-documents.mjs';
 /* Standalone Landmark ERP staff API (staged; not bound to public demo or restaurant Worker).
  * Authentication: signed Cloudflare Access JWT, + an explicitly provisioned active user.
  * No default accounts/passwords/role headers. No cross-origin credentials. */
@@ -176,14 +177,15 @@ async function write(db,p,b,d){
  return {ok:true,id};
 }
 const respond=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
-export default {async fetch(request,env){
+export default {async scheduled(_event,env){await purgeExpiredGuestDocuments(env)},async fetch(request,env){
  try{
   const url=new URL(request.url);
-  if(url.pathname!=='/api/erp')return respond({error:'not found'},404);
+  if(!['/api/erp','/api/erp/guest-documents'].includes(url.pathname))return respond({error:'not found'},404);
   if(!env.DB)fail(503,'Database configuration required');
   // Same-origin only. Public demo never has access to this service.
   if(request.method==='POST'&&request.headers.get('Origin')!==url.origin)fail(403,'Cross-origin mutation denied');
   const p=await actor(request,env);
+  if(url.pathname==='/api/erp/guest-documents')return guestDocumentRoute(request,env,p);
   if(request.method==='GET'){
    if(url.searchParams.get('module')==='session')return respond({role:p.role,branch:p.branch_id,modules:roles[p.role]});
    return respond({result:await read(env.DB,p,url.searchParams.get('branch'),url.searchParams.get('module'))});
