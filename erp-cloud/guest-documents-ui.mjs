@@ -1,4 +1,4 @@
-import {parseGuestDocument} from './guest-document-parser.mjs';
+import {parseGuestDocument,parseTd3} from './guest-document-parser.mjs';
 const fields={surname:'Ургийн овог / Surname',patronymic:'Эцэг (эх)-ийн нэр',givenName:'Өөрийн нэр / Given name',nationality:'Иргэншил / Улс',address:'Оршин суугаа хаяг',location:'Аймаг / Хот / Байршил'};
 const docTypes={'mn-id':'Монгол Улсын иргэний үнэмлэх',passport:'Гадаад паспорт'};
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e};
@@ -107,7 +107,13 @@ export async function mountGuestDocuments(container,{branch,bookingId=null,role,
     status.textContent='Зураг таньж байна…';
     worker=await T.createWorker(['mon','eng'],1,{workerPath:location.origin+'/ocr/worker.min.js',corePath:location.origin+'/ocr/core',langPath:location.origin+'/ocr/lang',workerBlobURL:false,cacheMethod:'none',gzip:true});
     if(!active||revision!==my)return;
+    await worker.setParameters({tessedit_pageseg_mode:'6'});
     let text='';for(const c of canvases){const result=await worker.recognize(c);text+='\n'+result.data.text;if(!active||revision!==my)return}
+    // Passport MRZ commonly sits at the bottom; second local pass uses its restricted alphabet.
+    if(kind.value==='passport'&&!parseTd3(text)){
+     await worker.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<'});
+     for(const c of canvases){const top=Math.floor(c.height*.60),mrz=await worker.recognize(c,{rectangle:{left:0,top,width:c.width,height:c.height-top}});text+='\n'+mrz.data.text;if(!active||revision!==my)return;if(parseTd3(text))break}
+    }
     const suggested=parseGuestDocument(text,kind.value);
     for(const [name,val] of Object.entries(suggested.fields))inputs[name].value=val;
     status.textContent='Танилт дууслаа. Овог, нэр, иргэншил, хаягийг зурган дээрхтэй тулган хянаарай.';
