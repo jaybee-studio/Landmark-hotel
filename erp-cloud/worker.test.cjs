@@ -2,7 +2,7 @@ const fs=require('node:fs');const SCHEMA=fs.readFileSync(__dirname+'/schema.sql'
 
 const {DatabaseSync}=require('node:sqlite'),assert=require('assert/strict');
 (async()=>{
- const mod=await import('data:text/javascript;base64,'+Buffer.from(WORKER).toString('base64'));
+ const mod=await import(require('node:url').pathToFileURL(__dirname+'/worker.mjs').href);
  const db=new DatabaseSync(':memory:');db.exec(SCHEMA);const run=(q,...a)=>db.prepare(q).run(...a);
  run("insert into erp_users(id,access_subject,email,branch_id,role,active) values ('m','fixture-m','m@example.invalid',NULL,'manager',1),('r','fixture-r','r@example.invalid','hotel','reception',1),('c','fixture-c','c@example.invalid','restaurant','restaurant',1),('s','fixture-s','s@example.invalid','hotel','housekeeping',1),('x','fixture-x','x@example.invalid','hotel','reception',0)");
  const adapter={prepare(sql){return {bind(...params){return {async all(){return {results:db.prepare(sql).all(...params)}},async first(){return db.prepare(sql).get(...params)},async run(){return {meta:{changes:Number(db.prepare(sql).run(...params).changes)}}}}}}},async batch(stmts){db.exec('BEGIN');try{const out=[];for(const s of stmts)out.push(await s.run());db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}};
