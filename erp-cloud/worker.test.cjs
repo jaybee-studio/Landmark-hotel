@@ -12,6 +12,8 @@ const {DatabaseSync}=require('node:sqlite'),assert=require('assert/strict');
  globalThis.fetch=async(url,opts)=>{assert.equal(String(url),env.ACCESS_ISSUER+'/cdn-cgi/access/certs');return Response.json({keys:[pub]})};
  async function token(u,overrides={}){const head=Buffer.from(JSON.stringify({alg:'RS256',kid:'key-1'})).toString('base64url'),claims={sub:'fixture-'+u,email:u+'@example.invalid',iss:env.ACCESS_ISSUER,aud:[env.ACCESS_AUD],exp:Math.floor(Date.now()/1000)+300,...overrides},body=Buffer.from(JSON.stringify(claims)).toString('base64url'),sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,new TextEncoder().encode(head+'.'+body));return head+'.'+body+'.'+Buffer.from(sig).toString('base64url')}
  const origin='https://erp.example.invalid';
+ async function docGate(u){const h={};if(u)h['Cf-Access-Jwt-Assertion']=await token(u);return (await mod.default.fetch(new Request(origin+'/api/erp/guest-documents?branch=hotel&status=1',{headers:h}),env)).status}
+ assert.equal(await docGate(null),401);assert.equal(await docGate('s'),403);assert.equal(await docGate('r'),503);console.log('PASS guest document endpoint respects JWT, role and config gates');
  async function call(u,module,branch,body,options={}){const headers={};if(u)headers['Cf-Access-Jwt-Assertion']=options.jwt||await token(u);if(body){headers['Content-Type']='application/json';headers.Origin=options.origin||origin}
  const request=new Request(origin+'/api/erp?module='+String(module)+'&branch='+String(branch),{method:body?'POST':'GET',headers,...(body?{body:JSON.stringify(body)}:{})});const out=await mod.default.fetch(request,env);return [out.status,await out.json()]}
  assert.equal((await call(null,'dashboard','hotel'))[0],401);
