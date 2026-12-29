@@ -47,6 +47,35 @@ async function body(request){
  const bytes=new Uint8Array(length);let offset=0;for(const v of chunks){bytes.set(v,offset);offset+=v.byteLength}
  try{const val=JSON.parse(td.decode(bytes));if(!val||typeof val!=='object'||Array.isArray(val))fail(400,'Invalid document request');return val}catch(e){if(e instanceof DocError)throw e;fail(400,'Invalid document request')}
 }
+export function validArchiveJpeg(bytes){
+ if(bytes.length<100||bytes[0]!==255||bytes[1]!==216)return false;
+ let i=2,scan=false,frame=false,scans=0;
+ while(i<bytes.length){
+  if(scan){
+   let found=false;
+   while(i<bytes.length){if(bytes[i]!==255){i++;continue}
+    let j=i+1;while(bytes[j]===255)j++;
+    const c=bytes[j];if(c===0||c>=0xd0&&c<=0xd7){i=j+1;continue}
+    found=true;break;
+   }if(!found)return false;scan=false;
+  }
+  if(bytes[i++]!==255)return false;while(bytes[i]===255)i++;
+  const m=bytes[i++];
+  if(m===0xd9)return i===bytes.length&&frame&&scans>0;
+  if(m===0||m===0xd8||m===1||m>=0xd0&&m<=0xd7||i+1>=bytes.length)return false;
+  const length=bytes[i]*256+bytes[i+1];if(length<2||i+length>bytes.length)return false;
+  // Reject metadata segments/EXIF/IPTC/comments. JFIF and ICC color management are allowed.
+  if((m>=0xe1&&m<=0xef&&m!==0xe2)||m===0xfe)return false;
+  if(m===0xc0||m===0xc2){
+   if(frame||length<11||bytes[i+2]!==8)return false;
+   const h=bytes[i+3]*256+bytes[i+4],w=bytes[i+5]*256+bytes[i+6],n=bytes[i+7];
+   if(w<100||h<100||w>2200||h>2200||![1,3].includes(n)||length!==8+3*n)return false;frame=true;
+  }else if(m>=0xc0&&m<=0xcf&&![0xc4,0xc8,0xcc].includes(m))return false;
+  if(m===0xda){if(!frame||length<6||++scans>20)return false;scan=true}
+  i+=length;
+ }
+ return false;
+}
 function validatedPayload(d){
  if(!kinds.has(d.kind)||d.reviewed!==true||d.authorized!==true||!d.fields||typeof d.fields!=='object'||Array.isArray(d.fields))fail(400,'Review and authorized collection required');
  const fields={};
@@ -60,7 +89,7 @@ function validatedPayload(d){
  for(const image of images){
   const bytes=decode(image,MAX_IMAGE_BYTES);total+=bytes.length;
   // Browser re-encodes to JPEG, strips EXIF. Only JPEG bytes accepted; do not serve arbitrary uploads.
-  if(bytes.length<100||bytes[0]!==255||bytes[1]!==216||bytes[bytes.length-2]!==255||bytes[bytes.length-1]!==217)fail(415,'Reviewed JPEG image required');
+  if(!validArchiveJpeg(bytes))fail(415,'Reviewed JPEG image required');
  }
  if(total>MAX_IMAGE_BYTES)fail(413,'Document is too large');
  return {fields,imagesBase64:images};
