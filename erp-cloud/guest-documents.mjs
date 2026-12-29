@@ -1,5 +1,5 @@
 /* Authenticated guest-document feature. Call only after verified Access JWT + active staff lookup. */
-const te=new TextEncoder(),td=new TextDecoder(), MAX_IMAGE_BYTES=450000, MAX_REQUEST=625000, MAX_PER_BOOKING=12;
+const te=new TextEncoder(),td=new TextDecoder(), MAX_IMAGE_BYTES=450000, MAX_REQUEST=625000, MAX_PER_BOOKING=12, MAX_ARCHIVE_DOCS=400;
 const kinds=new Set(['mn-id','passport']),keys=['surname','givenName','patronymic','nationality','address','location'];
 const get=(db,sql,...args)=>db.prepare(sql).bind(...args).first(),list=async(db,sql,...args)=>(await db.prepare(sql).bind(...args).all()).results;
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
@@ -70,7 +70,10 @@ export async function guestDocumentRoute(request,env,p){
   const url=new URL(request.url);const branch=url.searchParams.get('branch'),booking=url.searchParams.get('booking_id'),id=url.searchParams.get('document_id');const db=env.DB,now=Math.floor(Date.now()/1000);
   auth(p,branch);
   const conf=config(env);
-  if(request.method==='GET'&&url.searchParams.get('status')==='1')return reply({enabled:true,retentionDays:conf.ret,maxImageBytes:MAX_IMAGE_BYTES});
+  if(request.method==='GET'&&url.searchParams.get('status')==='1'){
+   await get(db,'SELECT id FROM erp_guest_documents LIMIT 1');await get(db,'SELECT id FROM erp_guest_doc_events LIMIT 1');
+   return reply({enabled:true,retentionDays:conf.ret,maxImageBytes:MAX_IMAGE_BYTES,archiveCapacity:MAX_ARCHIVE_DOCS});
+  }
   if(!safeId(booking))fail(400,'Valid booking required');
   if(!await get(db,'SELECT id FROM erp_bookings WHERE id=? AND branch_id=?',booking,branch))fail(404,'Booking not found');
   if(request.method==='GET'){
@@ -89,7 +92,7 @@ export async function guestDocumentRoute(request,env,p){
    if(request.headers.get('Origin')!==url.origin)fail(403,'Cross-origin mutation denied');
    const d=await body(request),payload=validatedPayload(d),doc={id:crypto.randomUUID(),booking_id:booking,branch_id:branch,kind:d.kind,key_version:conf.version,created_at:now,expires_at:now+conf.ret*86400};
    const c=await encryptGuestPayload(conf,doc,payload);
-   const res=await db.batch([stmt(db,'INSERT INTO erp_guest_documents(id,booking_id,branch_id,kind,key_version,created_at,expires_at,created_by,nonce,encrypted_payload) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM erp_guest_documents WHERE booking_id=? AND branch_id=? AND expires_at>?)<?',doc.id,booking,branch,doc.kind,doc.key_version,doc.created_at,doc.expires_at,p.id,c.nonce,c.encrypted_payload,booking,branch,now,MAX_PER_BOOKING),stmt(db,'INSERT INTO erp_guest_doc_events(id,actor_id,branch_id,booking_id,document_id,operation,created_at) SELECT ?,?,?,?,?,?,? WHERE changes()=1',crypto.randomUUID(),p.id,branch,booking,doc.id,'archive',now)]);
+   const res=await db.batch([stmt(db,'INSERT INTO erp_guest_documents(id,booking_id,branch_id,kind,key_version,created_at,expires_at,created_by,nonce,encrypted_payload) SELECT ?,?,?,?,?,?,?,?,?,? WHERE (SELECT count(*) FROM erp_guest_documents WHERE booking_id=? AND branch_id=? AND expires_at>?)<? AND (SELECT count(*) FROM erp_guest_documents)<?',doc.id,booking,branch,doc.kind,doc.key_version,doc.created_at,doc.expires_at,p.id,c.nonce,c.encrypted_payload,booking,branch,now,MAX_PER_BOOKING,MAX_ARCHIVE_DOCS),stmt(db,'INSERT INTO erp_guest_doc_events(id,actor_id,branch_id,booking_id,document_id,operation,created_at) SELECT ?,?,?,?,?,?,? WHERE changes()=1',crypto.randomUUID(),p.id,branch,booking,doc.id,'archive',now)]);
    if(res[0].meta.changes!==1)fail(409,'Document archive limit reached');
    return reply({id:doc.id,expiresAt:doc.expires_at},201);
   }
