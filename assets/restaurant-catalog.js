@@ -12,7 +12,7 @@
     ['🍰','Амттан',16000,'Амттан']
   ].map(Object.freeze);
   const tables=[4,4,2,6,4,4,2,6,4,2,4,8].map((seats,i)=>Object.freeze({id:String(i+1),seats,area:i<8?'Үндсэн танхим':'Цонхны хэсэг'}));
-  const base='https://jaybee-studio.github.io/Landmark-hotel/restaurant-menu.html';
+  let base='https://jaybee-studio.github.io/Landmark-hotel/restaurant-menu.html';try{if(root.location?.href)base=new URL('restaurant-menu.html',root.location.href).toString()}catch{base='restaurant-menu.html'}
   const pad=(v,n)=>String(v).padStart(n,'0');
   function isTable(v){return tables.some(t=>t.id===String(v))}
   function normalizeQuantities(values){

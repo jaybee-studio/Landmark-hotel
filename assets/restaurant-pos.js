@@ -46,7 +46,7 @@ function guestPending(){return guestOrderRows.filter(r=>r.status==='pending')}
 function guestImported(id){return db.posOrders.some(o=>(o.directGuestIds||[]).includes(id))}
 function guestInboxBar(){return '<div id="guestInboxBanner" class="panel" style="padding:12px 16px;margin:12px 0;border-left:4px solid #b89760" role="status" aria-live="polite">'+guestInboxBannerMarkup()+'</div>'}
 function guestInboxBannerMarkup(){let n=guestPending().length;return '<div class="sectionhead" style="margin:0"><div><strong>🔔 QR менюгийн мэдэгдэл '+n+'</strong><small class="subtle" style="display:block">'+(guestStaffAuth?'Серверийн холболт':'Демо · нэг браузер')+(guestSync?' · '+esc(guestSync):'')+'</small></div><button class="btn '+(n?'primary':'')+'" onclick="posTab=&quot;cashier&quot;;render()">Кассын мэдэгдэл</button></div>'}
-function guestOrderPanel(){return '<div class="qr-import"><div class="sectionhead"><div><h3>🔔 QR менюгээс ирсэн захиалга</h3><p class="subtle">Ширээний дугаар, хоол, нийт дүн автоматаар ирнэ.</p></div><button class="btn" onclick="refreshGuestOrders(true)">Шинэчлэх</button></div><details '+(!guestStaffAuth?'':'')+'><summary>Төхөөрөмж хооронд холбох · кассын эрх</summary><p class="subtle">Нууц эрхийг зөвхөн кассын төхөөрөмж дээр нэг удаа оруулна. Зочин нэмэлт код оруулахгүй.</p><div class="qr-import-row"><input id="guestStaffToken" type="password" autocomplete="off" placeholder="Кассын серверийн эрх" aria-label="Кассын серверийн эрх"><button class="btn primary" onclick="connectGuestStaff()">Холбох</button>'+(guestStaffAuth?'<button class="btn" onclick="disconnectGuestStaff()">Салгах</button>':'')+'</div><p class="subtle" id="guestConnectStatus">'+esc(guestSync)+'</p></details><div id="guestOrderQueue">'+guestQueueMarkup()+'</div></div>'}
+function guestOrderPanel(){return '<div class="qr-import"><div class="sectionhead"><div><h3>🔔 QR менюгээс ирсэн захиалга</h3><p class="subtle">Ширээний дугаар, хоол, нийт дүн автоматаар ирнэ.</p></div><button class="btn" onclick="refreshGuestOrders(true)">Шинэчлэх</button></div><div class="qr-notice"><b>Демо</b><p>Бодит серверийн эрх, төлбөр холбохгүй. QR цэсийг энэ браузерт туршина.</p></div><div id="guestOrderQueue">'+guestQueueMarkup()+'</div></div>'}
 function guestQueueMarkup(){
  let rows=guestOrderRows.filter(r=>r.status==='pending'||r.status==='accepted'&&!guestImported(r.id)&&r.updatedAt>Date.now()-86400000);
  if(!rows.length)return '<p class="subtle" style="margin:12px 0">Шинэ захиалга алга.</p>';
@@ -65,12 +65,7 @@ async function refreshGuestOrders(force=false){
  }catch(e){if(auth===guestStaffAuth){guestSync='Сервер холбогдохгүй байна. '+e.message;paintGuestInbox()}}
  finally{guestPollBusy=false}
 }
-async function connectGuestStaff(){
- if(!canBranch(branches[1]))return;
- let input=$('guestStaffToken'),auth=input?.value.trim();if(!auth||auth.length<32){$('guestConnectStatus').textContent='Кассын хүчинтэй эрхийг оруулна уу.';return}
- try{let tables=await LandmarkOrders.staffTables(auth);const rows=await LandmarkOrders.staffList(auth);guestTableTokens=tables;guestStaffAuth=auth;guestOrderRows=rows;LandmarkOrders.setStaffToken(auth);input.value='';guestSync='Холбогдсон';guestPollPrimed=false;render();toast('Касс сервертэй холбогдлоо. QR меню хэсгээс хамгаалалттай ширээний QR авна уу.');}
- catch(e){$('guestConnectStatus').textContent=e.message}
-}
+async function connectGuestStaff(){return toast('V8 демо: серверийн холболт идэвхгүй.')}
 function disconnectGuestStaff(){guestStaffAuth='';guestTableTokens={};guestOrderRows=[];guestKnown.clear();guestPollPrimed=false;LandmarkOrders.setStaffToken('');render();refreshGuestOrders(true)}
 async function restoreGuestStaff(){if(!guestStaffAuth)return;try{const auth=guestStaffAuth,tables=await LandmarkOrders.staffTables(auth);if(auth===guestStaffAuth){guestTableTokens=tables;if(typeof page!=='undefined'&&page==='restaurant'&&posTab==='qr')render()}}catch{}}
 function importDirectGuest(r){

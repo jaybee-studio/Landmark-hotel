@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8'), script=html.split('<script>')[1].split('</script>')[0];
 const values=new Map(),elements=new Map(),downloads=[];
 const elem=(k='')=>({id:k,hidden:false,innerHTML:'',textContent:'',value:'',type:'',style:{},classList:{toggle(){},contains(){return false}},setAttribute(){},addEventListener(){},scrollIntoView(){},querySelector(){return {focus(){}}},click(){if(this.download)downloads.push(this)}});
-const document={getElementById(k){if(!elements.has(k))elements.set(k,elem(k));return elements.get(k)},addEventListener(){},querySelector(){return elem()},createElement(){return elem()}};
-const sandbox={document,window:{scrollTo(){}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},console,Date,Intl,Math,JSON,Map,Set,Array,URL,Blob,setTimeout:()=>0,clearTimeout(){},confirm:()=>true, FormData:class{constructor(f){return f.data}}};
+const document={getElementById(k){if(!elements.has(k))elements.set(k,elem(k));return elements.get(k)},addEventListener(){},querySelector(){return elem()},querySelectorAll(){return []},createElement(){return elem()}};
+const sandbox={document,window:{scrollTo(){},addEventListener(){}},localStorage:{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v)},console,Date,Intl,Math,JSON,Map,Set,Array,URL,Blob,setTimeout:()=>0,clearTimeout(){},setInterval:()=>0,confirm:()=>true, FormData:class{constructor(f){return f.data}}};
 const ctx=vm.createContext(sandbox);
 function run(code){return vm.runInContext(code,ctx)}
-for(const name of ['restaurant-catalog.js','landmark-qr.js','restaurant-service.js','restaurant-pos.js'])run(fs.readFileSync(new URL('../assets/'+name,import.meta.url),'utf8'));
+for(const name of ['restaurant-catalog.js','landmark-qr.js','restaurant-service.js','restaurant-orders.js','restaurant-pos.js'])run(fs.readFileSync(new URL('../assets/'+name,import.meta.url),'utf8'));
 run(script);
 function check(expr,result){assert.deepEqual(JSON.parse(JSON.stringify(run(expr))),result,expr)}
 check("hotelRoomCatalog.length",58);

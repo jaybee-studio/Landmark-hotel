@@ -1,26 +1,18 @@
 /* Direct QR menu orders. Public links are local demonstration only; protected table links use the dedicated Worker. */
 (function(root){
 'use strict';
-const endpoint='https://landmark-restaurant-service.jaybee-studio.workers.dev/api/service';
-const key='landmark-direct-orders-demo-v1', authKey='landmark-pos-session-v1';
+// V8: no remote endpoint.
+const key='landmark-direct-orders-demo-v8', authKey='landmark-pos-session-v8';
 const errors={UNAUTHORIZED:'Холболтын эрх буруу байна. Ширээний QR эсвэл кассын эрхээ шалгана уу.',ORDER_LIMIT:'Одоогоор олон захиалга хүлээгдэж байна. Үйлчлэгчтэй холбогдоно уу.',CONFLICT:'Захиалгын төлөв өөрчлөгдсөн байна. Дахин шалгана уу.',INVALID:'Захиалгын мэдээлэл буруу байна.',NOT_FOUND:'Захиалга олдсонгүй.'};
 const cleanId=s=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(s);
-function protectedLink(){return root.location.hash.startsWith('#key=')}
-function token(){const match=/^#key=([0-9a-f]{32})$/.exec(root.location.hash);return match?.[1]||''}
+function protectedLink(){return (root.location?.hash||'').startsWith('#key=')}
+function token(){const match=/^#key=([0-9a-f]{32})$/.exec(root.location?.hash||'');return match?.[1]||''}
 function guestURL(t,tokens){return LandmarkMenu.url(t)+(tokens&&tokens[String(t)]?'#key='+tokens[String(t)]:'')}
-function staffToken(){try{return root.sessionStorage.getItem(authKey)||''}catch{return ''}}
+function staffToken(){return ''}
 function setStaffToken(v){try{if(v)root.sessionStorage.setItem(authKey,v);else root.sessionStorage.removeItem(authKey)}catch{}}
 function total(q){return q.reduce((n,x,i)=>n+x*LandmarkMenu.items[i][2],0)}
 function validate(row){if(!row||!cleanId(row.id)||!LandmarkMenu.isTable(row.table)||!['pending','accepted','declined'].includes(row.status)||!Number.isFinite(row.createdAt)||!Number.isFinite(row.updatedAt))throw Error('Захиалгын мэдээлэл буруу.');let quantities=LandmarkMenu.normalizeQuantities(row.quantities);if(row.total!==total(quantities))throw Error('Захиалгын дүн тохирсонгүй.');return {...row,table:String(row.table),quantities}}
-async function remote(payload,auth=''){
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
- try{
-  const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(payload),signal:ctrl.signal});
-  let data;try{data=await res.json()}catch{throw Error('Серверийн хариу алдаатай байна. Дахин оролдоно уу.')}
-  if(!res.ok)throw Error(errors[data.error]||'Сервер түр холбогдохгүй байна. Дахин оролдоно уу.');
-  return data;
- }catch(e){if(e.name==='AbortError'||e instanceof TypeError)throw Error('Холболт тасалдлаа. Захиалгаа дахин илгээж шалгана уу.');throw e}finally{clearTimeout(timer)}
-}
+async function remote(){throw Error('V8 демо: бодит серверийн холболтыг идэвхгүй болгосон.')}
 function localList(){try{let rows=JSON.parse(root.localStorage.getItem(key)||'[]');return Array.isArray(rows)?rows.flatMap(r=>{try{return [validate(r)]}catch{return []}}):[]}catch{return []}}
 function localSave(rows){root.localStorage.setItem(key,JSON.stringify(rows));}
 async function submit(table,id,quantities){let q=LandmarkMenu.normalizeQuantities(quantities);if(!LandmarkMenu.isTable(table)||!cleanId(id))throw Error('Ширээ эсвэл захиалгын мэдээлэл буруу.');

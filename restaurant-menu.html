@@ -38,7 +38,7 @@
 <script src="assets/restaurant-catalog.js"></script><script src="assets/restaurant-service.js"></script><script src="assets/restaurant-orders.js?v=direct1"></script>
 <script>
 'use strict';
-const $=id=>document.getElementById(id),{items,tables,isTable,url}=LandmarkMenu,table=new URLSearchParams(location.search).get('table'),money=n=>n.toLocaleString('en-US')+' ₮',qty=Array(items.length).fill(0);let category='Бүгд',query='',sending=false,retryId='',lastOrder=null;const live=LandmarkOrders.protectedLink(),pendingKey='landmark-pending-'+table+(live?'-live':'-demo');
+const $=id=>document.getElementById(id),{items,tables,isTable,url}=LandmarkMenu,table=new URLSearchParams(location.search).get('table'),money=n=>n.toLocaleString('en-US')+' ₮',qty=Array(items.length).fill(0);let category='Бүгд',query='',sending=false,retryId='',lastOrder=null;const live=LandmarkOrders.protectedLink(),pendingKey='landmark-v8-pending-'+table+(live?'-live':'-demo');
 const descriptions=['Хар кофе','Жүржийн жүүс','Өндөг, талх, хачир','Шарсан мах, ногоо','Кремтэй паста','Шинэхэн ногоо','Ногоотой шөл','Жимстэй бялуу'];
 function total(){return qty.reduce((n,q,i)=>n+q*items[i][2],0)}
 function itemCount(){return qty.reduce((n,q)=>n+q,0)}

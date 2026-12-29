@@ -1,7 +1,7 @@
 /* Demonstration-only service handoff. No network, PII, or payment activity. */
 (function(root){
 'use strict';
-const key='landmark-service-v1', labels=Object.freeze({waiter:'Зөөгч дуудах',bill:'Тооцоо хүсэх'}), states=Object.freeze({pending:'Хүлээгдэж буй',acknowledged:'Хүлээн авсан',completed:'Шийдвэрлэсэн'});
+const key='landmark-service-v8', labels=Object.freeze({waiter:'Зөөгч дуудах',bill:'Тооцоо хүсэх'}), states=Object.freeze({pending:'Хүлээгдэж буй',acknowledged:'Хүлээн авсан',completed:'Шийдвэрлэсэн'});
 function check(s){let h=29;for(const c of s)h=(h*31+c.charCodeAt(0))%1296;return h.toString(36).toUpperCase().padStart(2,'0')}
 function code(table,kind,nonce){
  if(!LandmarkMenu.isTable(table)||!Object.hasOwn(labels,kind))throw Error('Хүсэлтийн төрөл эсвэл ширээ буруу.');
