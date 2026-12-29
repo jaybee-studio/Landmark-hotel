@@ -143,3 +143,27 @@
 .front-desk .fd-cal-actions select{width:auto;min-width:80px;flex:0 0 auto}
 .front-desk .fd-cal-actions .btn{width:auto;flex:0 0 auto;margin:0;min-width:32px}
 @media(max-width:700px){.front-desk .fd-cal-actions{justify-content:flex-start}.front-desk .fd-cal-actions input[type=date]{width:128px;flex-basis:128px}}
+
+/* ASI-inspired staged registration and fixed action panel, Landmark brand retained. */
+.fd-registration-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;border-bottom:1px solid #dce4eb;padding-bottom:12px}
+.fd-registration-steps button{border:1px solid #dce4eb;border-radius:7px;background:#fff;color:#24435a;padding:10px 5px;font:inherit;text-align:left;font-weight:650}
+.fd-registration-steps button[aria-current=step]{background:#173e56;color:#fff;border-color:#173e56;box-shadow:inset 0 -3px #d5b47f}
+.fd-registration-steps button:disabled{opacity:.45;cursor:not-allowed}
+.fd-reg-content{padding:16px 0;min-height:175px}
+.fd-reg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.fd-reg-field{display:grid;gap:6px;color:#25465c;font-weight:650}
+.fd-reg-field input,.fd-reg-field select{border:1px solid #cbd7e0;border-radius:7px;min-width:0;width:100%;padding:11px;background:white;color:#19394d;font:inherit}
+.fd-note{padding:12px;border-radius:8px;border:1px solid #e9c784;background:#fffbf2;color:#735422;font-size:13px}
+.fd-reg-summary{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid #dce4eb;background:#f4f7f8;padding:12px;border-radius:8px}
+.fd-steps-footer{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:12px 0;border-top:1px solid #dce4eb;position:sticky;bottom:0;background:white;z-index:2}
+@media(max-width:650px){.fd-registration-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.fd-reg-grid{grid-template-columns:1fr}.fd-steps-footer{position:static}}
+.fd-night-ack{display:flex!important;align-items:center;gap:8px;justify-content:flex-start;font-weight:600;margin-top:8px}.fd-night-ack input{width:16px!important;height:16px!important;margin:0;flex:0 0 auto}
+@media(min-width:900px){
+ #modal.fd-drawer:has(.fd-registration),#modal.fd-drawer:has(.fd-guest-banner){justify-content:center;align-items:center;padding:18px}
+ #modal.fd-drawer .dialog:has(.fd-registration),#modal.fd-drawer .dialog:has(.fd-guest-banner){width:min(1100px,100%);max-width:1100px;height:auto;max-height:94dvh;border-radius:12px;box-shadow:0 20px 65px #142a3f38}
+ .fd-registration{display:grid;grid-template-columns:minmax(0,1fr) 245px;gap:14px;align-items:start}
+ .fd-registration-steps,.fd-registration .fd-steps-footer{grid-column:1/-1}
+ .fd-registration .fd-reg-summary{display:grid;align-self:stretch;align-content:start;gap:12px;padding:18px;border:1px solid #dce4eb;margin-top:16px}
+ .fd-registration .fd-reg-summary span{font-size:12px;color:#5f7688}.fd-registration .fd-reg-summary strong{font-size:22px}
+ .fd-registration .fd-reg-content{min-height:260px;padding-top:12px}
+}
